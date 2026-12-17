@@ -109,10 +109,10 @@
 </section>
 
 <section id="msg" role="tabpanel" aria-labelledby="tab-msg">
-<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Anschreiben</h2><p>Persönliche Nachrichten für Ingame-DM oder Discord vorbereiten.</p></div></div>
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Anschreiben</h2><p>Passende Nachrichten für einzelne Spieler vorbereiten und kopieren.</p></div></div>
 <div class="card">
 <h3>Nachricht erstellen</h3>
-<p class="note">Die Platzhalter {name} und {dpg} werden automatisch in der Vorschau ersetzt.</p>
+<p class="note">Bei einem bekannten Spieler wird je nach Clanzugehörigkeit die passende Vorlage gewählt. Platzhalter {name} und {dpg} werden automatisch ersetzt.</p>
 <div class="grid">
 <div><label for="mname">Spieler</label><input id="mname" list="mlist" placeholder="Name"><datalist id="mlist"></datalist></div>
 <div><label for="mtpl">Vorlage</label><select id="mtpl"></select></div>
@@ -181,17 +181,15 @@ const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100};
 const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
-'Spieler in anderem Clan':`Moin, kurze Frage: ist bei dir im Clan grad noch richtig was los?
+'Im Clan':`Moin, kurze Frage: ist bei dir im Clan grad noch richtig was los?
 Bei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.
 Kein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.
 Schau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/BCSJ73JzH`,
-'Kurz anderer Clan (Ingame)':`Moin, falls bei dir im Clan wenig los ist: SOLX zockt täglich Bollwerk/Vorstöße, deutsch, Discord, Reserven laufen. Kannst gern unverbindlich mal mitfahren 👍`,
 'Clanlos':`Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?
 Bei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, die du ohne Clan komplett verpasst, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.
 Kein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.
 Schau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/BCSJ73JzH`,
-'Kurz clanlos (Ingame)':`Moin, du bist grad ohne Clan oder? SOLX zockt täglich Bollwerk/Vorstöße, deutsch, Discord, Reserven laufen. Kannst gern unverbindlich mal mitfahren 👍`,
-'Nachfassen':`Hey, nochmal kurz wegen SOLX. Das Angebot steht noch: komm einfach mal in den Discord und fahr ne Runde mit, ganz unverbindlich: https://discord.gg/BCSJ73JzH
+'Nachhacken':`Hey, nochmal kurz wegen SOLX. Das Angebot steht noch: komm einfach mal in den Discord und fahr ne Runde mit, ganz unverbindlich: https://discord.gg/BCSJ73JzH
 Wenn nicht auch kein Ding 🙂`
 };
 const $=i=>document.getElementById(i);
@@ -499,8 +497,16 @@ async function copy(t,el){try{await navigator.clipboard.writeText(t);el.textCont
 $('exp').onclick=()=>{const t=JSON.stringify(cands);$('io').value=t;copy(t,$('iost'))};
 $('imp').onclick=async()=>{try{const arr=JSON.parse($('io').value);if(!Array.isArray(arr))throw 0;let n=0;for(const p of arr){if(p&&p.id&&p.name&&!cands.some(c=>c.id===p.id)){cands.push(p);n++;if(SHARED)await saveCand(p)}}persist();renderList();$('iost').textContent=`${n} Kandidaten übernommen.`}catch{$('iost').textContent='Der Text ist keine gültige Kandidatenliste.'}};
 
-/* Nachricht */
+
+/* Nachricht: exactly three editable templates; no game interaction or automatic sending. */
 let texts=load('texts',{});
+if(texts['Im Clan']==null&&texts['Spieler in anderem Clan']!=null)texts['Im Clan']=texts['Spieler in anderem Clan'];
+if(texts['Nachhacken']==null&&texts['Nachfassen']!=null)texts['Nachhacken']=texts['Nachfassen'];
+save('texts',texts);
+const templateFor=p=>p?.clan?'Im Clan':'Clanlos';
+const textFor=(p,k)=>String(texts[k]??TPL[k]??'').replaceAll('{name}',p?.name||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
+function knownPlayers(){return [...last,...(scout?.candidates||[]),...cands]}
+function knownPlayer(n){return knownPlayers().find(p=>String(p.name).toLowerCase()===String(n).trim().toLowerCase())}
 function cpBtns(p){return `<button class="cp" data-cpn="${esc(p.name)}" title="Namen kopieren">Name kopieren</button>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cpn],[data-cpt]');if(!b)return;
   const t=b.dataset.cpt?(texts[b.dataset.cpt]??TPL[b.dataset.cpt]).replaceAll('{name}',b.dataset.cpn2||'').replaceAll('{dpg}',''):b.dataset.cpn;
@@ -508,14 +514,23 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cpn]
 
 $('mtpl').innerHTML=Object.keys(TPL).map(k=>`<option>${esc(k)}</option>`).join('');
 const curTpl=()=>$('mtpl').value;
+let lastMessageTarget='';
 function renderMsg(){
-  $('mlist').innerHTML=cands.map(c=>`<option value="${esc(c.name)}">`).join('');
+  const names=[...new Set(knownPlayers().map(c=>c.name))];
+  $('mlist').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
   if(!$('mtext').dataset.k||$('mtext').dataset.k!==curTpl()){$('mtext').value=texts[curTpl()]??TPL[curTpl()];$('mtext').dataset.k=curTpl()}
   prev();
 }
-function prev(){const n=$('mname').value.trim(),p=[...cands,...last].find(c=>c.name.toLowerCase()===n.toLowerCase());
-  $('mprev').textContent=$('mtext').value.replaceAll('{name}',n||'Spieler').replaceAll('{dpg}',p?.mdpg?fmt(p.mdpg):'deinem')}
-$('mtpl').onchange=renderMsg;$('mname').oninput=prev;
+function prev(){
+  const n=$('mname').value.trim(),p=knownPlayer(n);
+  $('mprev').textContent=$('mtext').value.replaceAll('{name}',n||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
+}
+function selectMessageTarget(){
+  const p=knownPlayer($('mname').value);
+  if(p&&String(p.id)!==lastMessageTarget){lastMessageTarget=String(p.id);$('mtpl').value=templateFor(p);renderMsg();}
+  else{if(!p)lastMessageTarget='';prev();}
+}
+$('mtpl').onchange=renderMsg;$('mname').oninput=selectMessageTarget;
 $('mtext').oninput=()=>{texts[curTpl()]=$('mtext').value;save('texts',texts);prev()};
 $('mreset').onclick=()=>{delete texts[curTpl()];save('texts',texts);$('mtext').dataset.k='';renderMsg()};
 $('mcopy').onclick=()=>copy($('mprev').textContent,$('mst'));
