@@ -235,14 +235,19 @@ async function main() {
     for (const x of t) { const id = String(x.tank_id); if (!t10[id] || !x.all.battles) continue; tb += x.all.battles; td += x.all.damage_dealt;
       if (meta.has(id)) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
     const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today);
-    h.push([today, b, d, w]); hist[a.account_id] = h;
+    h.push([today, b, d, w, a.statistics.all.battles]); hist[a.account_id] = h;
     const base = h.find(e => e[0] >= today - C.recentDays - 1);
     let rb = 0, rd = 0, rw = 0, rdays = 0;
     if (base && today - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = today - base[0]; }
-    let src = 'eigene Messung';
+    let src = 'eigene Messung', b30 = null, b30src = null;
+    const sAll = a.statistics.all.battles;
+    if (base && base[4] != null && today - base[0] >= C.recentMinSpan) { b30 = Math.round((sAll - base[4]) * 30 / (today - base[0])); b30src = 'eigene Messung'; }
     if (TOMATO && b >= C.minMetaBattles && d / b >= C.minMetaDpg - 400) {
-      const tm = tomatoMeta(await tomatoRecent(a.account_id), meta);
+      const rec = await tomatoRecent(a.account_id);
+      const tm = tomatoMeta(rec, meta);
       if (tm && tm.b >= 1) { rb = tm.b; rd = tm.d; rw = tm.w; rdays = 30; src = 'tomato.gg'; }
+      const tb30 = rec && (typeof rec.battles === 'number' ? rec.battles : typeof rec.overall?.battles === 'number' ? rec.overall.battles : null);
+      if (tb30 != null) { b30 = tb30; b30src = 'tomato.gg'; }
     }
     const hasRecent = rb >= C.recentMinBattles;
     if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
@@ -250,7 +255,7 @@ async function main() {
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
-      rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
+      b30, b30src, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),

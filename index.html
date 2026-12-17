@@ -82,7 +82,7 @@ a{color:inherit}
 <div id="srun" class="card" style="display:none;background:var(--bg);margin:12px 0"></div>
 <div class="row"><input id="sq" type="search" placeholder="Name oder Clan-Tag suchen" aria-label="Suchen" style="max-width:280px;margin:0">
 <select id="stype" aria-label="Art" style="width:auto;margin:0"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select>
-<select id="ssort" aria-label="Sortierung" style="width:auto;margin:0"><option value="dpg">Beste DPG zuerst</option><option value="rdpg">Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></div>
+<select id="ssort" aria-label="Sortierung" style="width:auto;margin:0"><option value="dpg">Beste DPG zuerst</option><option value="rdpg">Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></div>
 <p class="note" id="sinfo">Lade …</p>
 <div class="scroll"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -169,6 +169,7 @@ a{color:inherit}
 <div><label for="c_t10b">Mindest-Gefechte auf T10-Meta-Panzern</label><input id="c_t10b" type="number" step="10"></div>
 <div><label for="c_wr">Mindest-Siegrate gesamt (%)</label><input id="c_wr" type="number" step="0.5"></div>
 <div><label for="c_days">Max. Tage seit letztem Gefecht</label><input id="c_days" type="number"></div>
+<div><label for="c_b30">Mindest-Gefechte in den letzten 30 Tagen (Vorschläge)</label><input id="c_b30" type="number" step="10"></div>
 <div><label for="c_noclan">Clanzugehörigkeit</label><select id="c_noclan"><option value="1">clanlos oder Clan inaktiv</option><option value="0">egal (nur anzeigen)</option></select></div>
 <div><label for="c_inact">Clan gilt als inaktiv unter (% aktive Mitglieder)</label><input id="c_inact" type="number" step="5"></div>
 <div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Deutsch (in der Liste abhaken)</option><option value="">egal</option></select></div>
@@ -197,7 +198,7 @@ const CFG={
 /* ============================================== */
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse'];
-const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de'};
+const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100};
 const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
@@ -514,14 +515,14 @@ function renderScout(){
   const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
-  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&okClan(p)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
+  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
   markSort('stable',sortS);
   $('scnt').textContent=ps.length?`(${ps.length})`:'';
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
     `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${scout.full_scan===false?'Schnellsuche':fmt(scout.scanned_clans)+' Clans durchsucht'} · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(ps.length)} Spieler passen zu euren Einstellungen (${fmt(crit.dpg)} DPG, Clan unter ${fmt(crit.inact)} % aktiv).`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
-   <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td>
+   <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
    <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}</td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
@@ -564,7 +565,7 @@ runStatus();
 /* Einstellungen */
 $('appid').value=load('appid','');
 $('appid').oninput=()=>save('appid',$('appid').value.trim());
-const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_noclan:'noclan',c_inact:'inact',c_lang:'lang'};
+const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_b30:'b30',c_noclan:'noclan',c_inact:'inact',c_lang:'lang'};
 function fillCrit(){for(const[i,k]of Object.entries(cf))$(i).value=crit[k]}
 fillCrit();
 for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults();renderScout()};
