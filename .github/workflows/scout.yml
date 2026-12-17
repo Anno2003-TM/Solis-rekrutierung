@@ -28,6 +28,7 @@ jobs:
         env:
           WG_APP_ID: 231fdd01df4c4b3118b5fc2603d8a467
           TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
+          SCOUT_PROGRESS_TOKEN: ${{ github.token }}
         run: node scout/scout.mjs
         timeout-minutes: 165
       - name: Ergebnis speichern
