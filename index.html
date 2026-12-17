@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=dc81cb3">
+<link rel="stylesheet" href="solis.css?v=20261217-eta">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -133,7 +133,7 @@
 <div><label for="me">Dein Name (WoT-Name)</label><input id="me" autocomplete="nickname" placeholder="z. B. Anno_IsQuestionable"></div>
 <div id="ckeybox"><label for="ckey">Clan-Passwort (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
 </div>
-<p class="note">Dein Name steht in der Liste, wenn du jemanden hinzufügst oder anschreibst. Beides wird nur in diesem Browser gespeichert.</p>
+<p class="note">Dein Name wird beim Hinzufügen und beim Anschreiben zugeordnet. Dein Profil und Clan-Passwort bleiben in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
 <div class="card" id="apicard">
@@ -349,7 +349,7 @@ function renderResults(){
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
       <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)} · ${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div>
-      <button class="btn${inList?' alt':''}" data-add="${p.id}" ${inList?'disabled':''} title="Als angeschrieben zur Kandidatenliste hinzufügen">${inList?'Auf der Liste':'Zur Liste'}</button></div>
+      <div class="candidate-actions">${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-add="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
        <div><div class="note">Gefechte auf Meta-T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate dort ${fmt(p.mwr,1)} % · alle T10: ${fmt(p.t10dpg)} DPG</div></div>
@@ -357,7 +357,7 @@ function renderResults(){
        <div><div class="note">Meistgespielte Meta-T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>
       </div>
       <div class="row">${r.map(x=>`<span class="v ${cls(x.ok,x.soft)}">${x.ok?'✓':'✗'} ${x.k}</span>`).join('')}</div></div>`}).join('');
-  $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);b.disabled=true;await addCand(p);renderResults()});
+  $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);b.disabled=true;await addCand(p,b.dataset.addStatus);renderResults()});
 }
 
 /* Kandidaten (gemeinsam über Supabase, sonst lokal) */
@@ -402,11 +402,11 @@ async function saveCand(c){
   try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.');return true}catch(e){listMsg(e.message);return false}
 }
 const pendingAdds=new Set();
-async function addCand(p,status='Angeschrieben'){
+async function addCand(p,status='Neu'){
   if(!p)return false;
   if(cands.some(c=>c.id===p.id)){candidateMsg(`${p.name} ist bereits auf der Kandidatenliste.`);return false}
   if(pendingAdds.has(p.id))return false;
-  const by=me(),assign=status!=='Aussortiert';
+  const by=me(),assign=status==='Angeschrieben';
   if(!by){candidateMsg('Bitte zuerst unter „Einstellungen“ deinen WoT-Namen eintragen.',true);return false}
   const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:by,
     contacted_by:assign?by:null,contacted_at:assign?new Date().toISOString():null};
@@ -429,7 +429,7 @@ async function addCand(p,status='Angeschrieben'){
     const i=cands.findIndex(x=>x.id===p.id);
     if(i<0)cands.push(saved);else cands[i]=saved;
     persist();
-    candidateMsg(!inserted?`${p.name} war bereits auf der Liste. Die vorhandene Zuordnung bleibt erhalten.`:assign?`${p.name} wurde als angeschrieben von ${by} gespeichert.`:`${p.name} wurde aussortiert.`);
+    candidateMsg(!inserted?`${p.name} war bereits auf der Liste. Die vorhandene Zuordnung bleibt erhalten.`:assign?`${p.name} wurde als angeschrieben von ${by} gespeichert.`:status==='Aussortiert'?`${p.name} wurde aussortiert.`:`${p.name} wurde zur Liste hinzugefügt.`);
     return true;
   }catch(e){candidateMsg(e.message,true);return false}
   finally{pendingAdds.delete(p.id)}
@@ -438,7 +438,7 @@ function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.len
 $('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
-function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
+function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:p.status==='Aussortiert'?'–':`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
 function renderList(){
   const f=$('flt').value,ps=sortRows(cands.filter(c=>f?c.status===f:c.status!=='Aussortiert'),sortC);markSort('ctable',sortC);
   $('empty').style.display=cands.length?'none':'';
@@ -451,9 +451,27 @@ function renderList(){
    <td><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
-  const contact=c=>{if(!me()){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}c.contacted_by=me();c.contacted_at=new Date().toISOString();return true};
-  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by&&!contact(c)){s.value=c.status;return}c.status=s.value;saveCand(c);renderList()});
-  tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{const c=get(b.dataset.me);if(!contact(c))return;if(c.status==='Neu')c.status='Angeschrieben';saveCand(c);renderList()});
+  // Claim the unassigned contact atomically; another recruiter may have claimed it since loading.
+  const claim=async (c,forceContactStatus=false)=>{
+    const by=me();if(!by){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}
+    const patch={status:forceContactStatus||c.status==='Neu'?'Angeschrieben':c.status,contacted_by:by,contacted_at:new Date().toISOString(),updated_by:by};
+    try{
+      if(SHARED){
+        const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(c.id)+'&contacted_by=is.null&status=eq.'+encodeURIComponent(c.status),patch,'return=representation');
+        let row=Array.isArray(rows)?rows[0]:null;
+        if(!row){
+          const existing=await sb('GET','?id=eq.'+encodeURIComponent(c.id)+'&select=*');
+          row=Array.isArray(existing)?existing[0]:null;
+          if(row){Object.assign(c,fromRow(row));persist();}
+          listMsg('Der Kandidat wurde inzwischen geändert. Bitte erneut prüfen.');return false;
+        }
+        Object.assign(c,fromRow(row));
+      }else Object.assign(c,patch);
+      persist();listMsg('Angeschrieben von '+by+' gespeichert.');return true;
+    }catch(e){listMsg(e.message);return false}
+  };
+  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by){if(c.status==='Aussortiert'){s.value=c.status;listMsg('Bitte Kandidaten zuerst wieder auf Neu setzen.');return} await claim(c,true);renderList();return}const old=c.status;c.status=s.value;if(!await saveCand(c))c.status=old;renderList()});
+  tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=async()=>{b.disabled=true;const c=get(b.dataset.me);await claim(c);renderList()});
   tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c);renderList()});
   tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt))});
   tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
@@ -570,9 +588,9 @@ function renderScout(){
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
-   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}" title="Als angeschrieben zur Kandidatenliste hinzufügen">Zur Liste</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></td></tr>`).join('');
+   <td><div class="candidate-actions">${known.has(p.id)?'':`<button class="btn alt" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
-    if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
+    if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
     if(c){c.status='Aussortiert';persist();await saveCand(c)}else await addCand(p,'Aussortiert');renderScout()});
 }
@@ -581,46 +599,99 @@ $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan']
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};renderScout()};
 $('ctable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortC=sortC.k===k?{k,dir:-sortC.dir}:{k,dir:['name','clan','status','contacted_by'].includes(k)?1:-1};renderList()};
 loadScout();
-/* Live-Status des Scout-Laufs über die öffentliche GitHub-API */
+
+/* Live-Status: GitHub confirms the run, the scout publishes aggregate work counts separately. */
 const GH='https://api.github.com/repos/Anno2003-TM/Solis-rekrutierung/actions/workflows/scout.yml/runs?per_page=10';
-let runWasActive=false;
-// GitHub erlaubt ohne Login nur 60 Abfragen pro Stunde je Internetanschluss -> selten abfragen, dazwischen lokal weiterrechnen
-let runInfo=load('runInfo',null),ghNext=0;
-function drawRun(note){
-  const box=$('srun'),act=runInfo&&runInfo.act;
-  if(!act){box.style.display='none';return}
-  const typ=runInfo.typ||45*60000;
-  const el=act.start&&act.status==='in_progress'?Date.now()-Date.parse(act.start):0;
-  const pct=Math.min(97,Math.round(el/typ*100)),min=Math.round(el/60000),left=Math.max(1,Math.round((typ-el)/60000));
+const PROGRESS='https://raw.githubusercontent.com/Anno2003-TM/Solis-rekrutierung/scout-progress/progress.json';
+let runWasActive=false,runInfo=load('runInfo',null),ghNext=0,progressNext=0,live=null,runBusy=false;
+const minLabel=ms=>fmt(Math.max(0,Math.floor(ms/60000)))+' Min.';
+const validDuration=r=>Math.max(0,Date.parse(r.updated_at)-Date.parse(r.run_started_at));
+function matchingProgress(act,p,now=Date.now()){
+  const age=now-Date.parse(p?.updatedAt||'');
+  return !!(act&&p&&String(act.id)===String(p.runId)&&String(act.attempt||1)===String(p.attempt||1)&&Number.isFinite(age)&&age>=-60000&&age<360000&&p.status!=='idle');
+}
+function estimateText(seconds,age){
+  if(seconds==null||!Number.isFinite(seconds)||seconds<0)return null;
+  const left=seconds-Math.max(0,age/1000);
+  return left<=0?'Schätzung überschritten': 'ca. '+fmt(Math.max(1,Math.ceil(left/60)))+' Min.';
+}
+function drawRun(){
+  const box=$('srun'),act=runInfo&&runInfo.act,last=runInfo?.last;
+  if(!act&&!last){box.style.display='none';return}
   box.style.display='';
-  box.innerHTML=(act.status==='in_progress'
-    ?`<b>Scout läuft gerade</b> · seit ${fmt(min)} Min. · ${el<typ?`noch ca. ${fmt(left)} Min. (geschätzt)`:'gleich fertig'}<div class="bar" style="height:12px;margin:8px 0"><i style="width:${pct}%"></i></div><a href="${esc(act.url)}" target="_blank" rel="noopener">Live-Log mit allen Schritten ansehen</a>`
-    :`<b>Scout wartet auf den Start</b> · <a href="${esc(act.url)}" target="_blank" rel="noopener">Status ansehen</a>`)
-    +(note?`<div class="muted" style="margin-top:4px">${note}</div>`:'');
+  const link=(url,txt)=>`<a href="${esc(url)}" target="_blank" rel="noopener">${txt}</a>`;
+  let body='';
+  if(!act){
+    const labels={success:'Letzter Scout-Lauf abgeschlossen',failure:'Letzter Scout-Lauf fehlgeschlagen',cancelled:'Letzter Scout-Lauf abgebrochen',timed_out:'Letzter Scout-Lauf: Zeitlimit erreicht'};
+    body=`<b>${labels[last.conclusion]||'Letzter Scout-Lauf beendet'}</b>${last.duration?' · Dauer '+minLabel(last.duration):''} · ${link(last.url,'Lauf ansehen')}`;
+  }else if(act.status!=='in_progress'){
+    body=`<b>Scout wartet auf den Start</b> · ${link(act.url,'Status ansehen')}`;
+  }else{
+    const now=Date.now(),elapsed=Math.max(0,now-Date.parse(act.start||act.created)),p=matchingProgress(act,live,now)?live:null;
+    body=`<b>Scout läuft gerade</b> · seit ${Number.isFinite(elapsed)?minLabel(elapsed):'kurzem'}`;
+    if(p?.status==='finalizing')body+='<div class="scout-live-detail">Suche beendet, Ergebnisse werden veröffentlicht …</div>';
+    else if(p?.status==='failed')body+='<div class="scout-live-detail">Suche meldet einen Fehler · GitHub-Status steht noch aus</div>';
+    else if(p){
+      const age=Math.max(0,now-Date.parse(p.updatedAt)),stepEta=estimateText(p.phaseEtaSeconds,age),eta=estimateText(p.etaSeconds,age);
+      const measured=Number.isFinite(p.done)&&Number.isFinite(p.total)&&p.total>0,pct=measured?Math.min(100,Math.max(0,Math.round(p.done/p.total*100))):null;
+      body+=`<div class="scout-live-detail">Schritt ${fmt(p.step)} / ${fmt(p.steps)} · ${esc(p.phase)}${measured?' · '+fmt(p.done)+' / '+fmt(p.total)+' ('+fmt(pct)+' %)':''}</div>`;
+      if(pct!=null)body+=`<div class="bar" role="progressbar" aria-label="Fortschritt im aktuellen Schritt" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
+      else body+='<div class="bar scout-pending" aria-label="Fortschritt wird gemessen"><i></i></div>';
+      const range=runInfo.range||[],lo=range[0],hi=range[1],rangeText=hi>elapsed&&lo>0?('ca. '+fmt(Math.max(1,Math.ceil((lo-elapsed)/60000)))+'–'+fmt(Math.max(1,Math.ceil((hi-elapsed)/60000)))+' Min. (frühere Läufe)'):null;
+      const totalText=eta?'Gesamtrestzeit: '+eta:p.step===p.steps&&stepEta?'Gesamtrestzeit: '+stepEta:rangeText?'Gesamtrestzeit: '+rangeText:'Gesamtrestzeit noch nicht verlässlich schätzbar';
+      body+=`<div class="scout-live-detail">${totalText}${stepEta&&p.step!==p.steps?' · aktueller Schritt: '+stepEta:''} <span class="note">· Stand vor ${minLabel(age)}</span></div>`;
+    }else{
+      const history=runInfo.range||[],lo=history[0],hi=history[1];
+      body+='<div class="bar scout-pending" aria-label="Live-Fortschritt noch nicht verfügbar"><i></i></div>';
+      if(lo>0&&hi>=lo&&Number.isFinite(elapsed)&&elapsed<hi){
+        const a=Math.max(1,Math.ceil((lo-elapsed)/60000)),b=Math.max(a,Math.ceil((hi-elapsed)/60000));
+        body+=`<div class="scout-live-detail">Restzeit: ca. ${fmt(a)}${a!==b?'–'+fmt(b):''} Min. · Schätzung aus früheren Läufen</div>`;
+      }else body+='<div class="scout-live-detail">Restzeit aktuell unbekannt · Warte auf Live-Fortschritt</div>';
+    }
+    body+=link(act.url,'Live-Log mit allen Schritten ansehen');
+  }
+  if(runInfo?.note)body+=`<div class="note" style="margin-top:4px">${esc(runInfo.note)}</div>`;
+  box.innerHTML=body;
 }
 async function runStatus(){
-  if(document.visibilityState==='hidden'||Date.now()<ghNext){drawRun(runInfo&&runInfo.note);return}
+  if(document.visibilityState==='hidden'){return}
+  if(runBusy){return}
+  runBusy=true;
   try{
-    const r=await fetch(GH);
-    if(!r.ok){
-      const reset=+r.headers.get('x-ratelimit-reset')||0;
-      ghNext=reset?reset*1000+5000:Date.now()+600000;
-      runInfo={...(runInfo||{}),note:'GitHub-Status gerade nicht abrufbar (Abfrage-Limit), Anzeige ist geschätzt. <a href="https://github.com/Anno2003-TM/Solis-rekrutierung/actions" target="_blank" rel="noopener">Läufe auf GitHub ansehen</a>'};
-      drawRun(runInfo.note);return;
+    if(Date.now()>=ghNext){
+      try{
+        const r=await fetch(GH,{cache:'no-store'});
+        if(!r.ok){
+          const reset=+r.headers.get('x-ratelimit-reset')||0;
+          ghNext=reset*1000>Date.now()?reset*1000+5000:Date.now()+300000;
+          runInfo={...(runInfo||{}),note:'GitHub-Status vorübergehend nicht abrufbar. Die Anzeige kann verzögert sein.'};
+        }else{
+          const j=await r.json(),runs=Array.isArray(j.workflow_runs)?j.workflow_runs:[];
+          const a=runs.find(r=>r.status==='in_progress')||runs.find(r=>['queued','waiting','requested','pending'].includes(r.status));
+          const durations=runs.filter(r=>r.conclusion==='success').map(validDuration).filter(d=>Number.isFinite(d)&&d>60000).slice(0,5).sort((a,b)=>a-b);
+          const range=durations.length?[durations[0],durations[durations.length-1]]:null;
+          const last=runs.find(r=>r.status==='completed');
+          const wasActive=runWasActive||!!runInfo?.act;
+          if(String(runInfo?.act?.id)!==String(a?.id)||String(runInfo?.act?.attempt)!==String(a?.run_attempt)){live=null;progressNext=0;}
+          runInfo={range,act:a?{id:a.id,attempt:a.run_attempt,status:a.status,start:a.run_started_at,created:a.created_at,url:a.html_url}:null,last:last?{conclusion:last.conclusion,duration:validDuration(last),url:last.html_url}:null,note:''};
+          save('runInfo',runInfo);
+          ghNext=Date.now()+(a?120000:300000);
+          runWasActive=!!a;
+          if(!a&&wasActive)setTimeout(loadScout,90000);
+        }
+      }catch{ghNext=Date.now()+180000;runInfo={...(runInfo||{}),note:'GitHub-Status vorübergehend nicht erreichbar.'}}
     }
-    const j=await r.json(),runs=j.workflow_runs||[];
-    const a=runs.find(r=>r.status==='in_progress'||r.status==='queued'||r.status==='waiting');
-    const done=runs.filter(r=>r.conclusion==='success'&&r.run_started_at);
-    const typ=done.length?Math.max(...done.slice(0,3).map(r=>Date.parse(r.updated_at)-Date.parse(r.run_started_at))):45*60000;
-    runInfo={typ,act:a?{status:a.status,start:a.run_started_at,url:a.html_url}:null,note:''};
-    save('runInfo',runInfo);
-    ghNext=Date.now()+(a?180000:600000);
-    if(a)runWasActive=true;
-    else if(runWasActive){runWasActive=false;setTimeout(loadScout,90000)} // Seite braucht kurz, bis das neue Ergebnis online ist
-    drawRun('');
-  }catch{ghNext=Date.now()+300000;drawRun(runInfo&&runInfo.note)}
+    if(runInfo?.act?.status==='in_progress'&&Date.now()>=progressNext){
+      progressNext=Date.now()+90000;
+      try{
+        const r=await fetch(PROGRESS+'?v='+Math.floor(Date.now()/90000),{cache:'no-store'});
+        if(r.ok){const p=await r.json();if(matchingProgress(runInfo.act,p))live=p;}
+      }catch{/* fall back to history or the unknown ETA; don't invent a percentage. */}
+    }
+    drawRun();
+  }finally{runBusy=false}
 }
-runStatus();setInterval(runStatus,30000);
+runStatus();setInterval(runStatus,15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')runStatus()});
 
 /* Einstellungen */

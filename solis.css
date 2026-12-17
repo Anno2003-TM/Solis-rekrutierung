@@ -256,3 +256,15 @@ td.n .small { white-space: normal; }
 }
 @media (max-width: 390px) { .brand { gap: 7px; }.brand-emblem { width: 36px; height: 36px; }.brand h1 { font-size: 21px; }.brand small { font-size: 9px; }.header-inner { gap: 7px; }.header-actions { gap: 5px; }.clan-link,.theme-toggle { padding: 5px 7px; } }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; transition: none !important; } }
+
+/* Three independent recruiter actions; compact wrapping keeps the table readable. */
+.candidate-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.candidate-actions .btn, .candidate-actions .cp { white-space: nowrap; }
+.candidate-actions .btn { padding-inline: 10px; }
+#stable td:last-child .candidate-actions .cp { margin: 0; }
+@media (min-width: 761px) { #stable td:last-child { min-width: 130px; } }
+.scout-live-detail { margin: 6px 0; }
+#srun .bar { height: 10px; margin: 8px 0; }
+.scout-pending i { width: 30%; animation: scout-wait 2s ease-in-out infinite alternate; opacity: .8; }
+@keyframes scout-wait { from { transform: translateX(0); } to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .scout-pending i { animation: none; } }

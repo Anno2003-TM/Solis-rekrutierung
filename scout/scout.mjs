@@ -2,6 +2,8 @@
 // (oder Mini-Clans) und filtert deren aktive Mitglieder nach unseren Anforderungen.
 // Ergebnis: scout.json im Repo-Hauptordner, das die Webseite im Tab "Vorschläge" zeigt.
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { createProgress } from './progress.mjs';
+const liveProgress = createProgress();
 
 const APP = process.env.WG_APP_ID;
 if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
@@ -49,8 +51,9 @@ let limited = 0, skipped = 0;
 // Fortschritt im Log: höchstens alle 20 s eine Zeile je Schritt
 const STEPS = ['Meta-Panzer', 'Clanliste', 'Clan-Infos', 'Mitglieder', 'Clanverlauf', 'Spieler-Stats'];
 let progT = 0, phaseStart = Date.now(), curPhase = '';
-function phase(name) { curPhase = name; phaseStart = Date.now(); progT = 0; console.log(`\n▶ Schritt ${STEPS.indexOf(name) + 1}/${STEPS.length}: ${name}`); }
+function phase(name) { liveProgress.phase(name); curPhase = name; phaseStart = Date.now(); progT = 0; console.log(`\n▶ Schritt ${STEPS.indexOf(name) + 1}/${STEPS.length}: ${name}`); }
 function prog(done, total, force) {
+  liveProgress.progress(done, total);
   if (!force && Date.now() - progT < 20000) return; progT = Date.now();
   const pct = total ? done / total : 1, el = (Date.now() - phaseStart) / 1000, left = pct > 0.02 ? el / pct - el : null;
   console.log(`  ${curPhase}: ${done.toLocaleString('de-DE')}/${total.toLocaleString('de-DE')} (${Math.round(pct * 100)} %)` + (left != null ? ` · noch ca. ${Math.max(1, Math.round(left / 60))} Min.` : ''));
@@ -138,6 +141,7 @@ async function main() {
   const today0 = Math.floor(Date.now() / 864e5);
   const gcache = existsSync(GC) ? JSON.parse(readFileSync(GC, 'utf8')) : null;
   const full = !gcache || today0 - gcache.at >= 7 || !!process.env.FULL_SCAN || !!process.env.MAX_PAGES;
+  liveProgress.mode(full);
   let clanIds;
   phase('Clanliste');
   if (full) {
@@ -289,4 +293,4 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
-main().catch(e => { console.error(e); process.exit(1); });
+main().then(()=>liveProgress.finish(true)).catch(async e => { console.error(e); await liveProgress.finish(false); process.exit(1); });
