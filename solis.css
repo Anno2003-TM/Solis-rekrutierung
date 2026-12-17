@@ -133,15 +133,21 @@ td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-num
 td.n > b { color: var(--gold-text); font-size: 16px; }
 td.n .small { white-space: normal; }
 #stable { min-width: 900px; }
-#stable th:nth-child(2),#stable th:nth-child(3),#stable th:nth-child(4),#ctable th:nth-child(5),#ctable th:nth-child(6) { text-align: right; }
+#stable th:nth-child(2),#stable th:nth-child(3),#stable th:nth-child(4),#ctable th:nth-child(5),#ctable th:nth-child(6),#ctable th:nth-child(7) { text-align: right; }
 #stable td:first-child { min-width: 185px; }
 #stable td:last-child { min-width: 108px; white-space: nowrap; }
 #stable td:last-child .btn { display: flex; min-height: 32px; width: 100%; padding: 6px 9px; }
 #stable td:last-child .cp { display: block; width: 100%; margin: 6px 0 0; text-align: center; }
-#ctable { min-width: 1390px; }
+#ctable { min-width: 1530px; }
 #ctable td:first-child { min-width: 210px; }
 #ctable th:nth-child(2),#ctable td:nth-child(2) { min-width: 194px; width: 194px; }
-#ctable td:nth-child(9) { min-width: 175px; }
+#ctable .candidate-note { min-width: 175px; }
+#ctable .recruiter-cell { min-width: 24ch; }
+#ctable .recent-dpg { min-width: 126px; }
+.player-name,.recruiter-name,.result-player-name { display: inline-block; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.player-cell > .player-name { display: block; width: max-content; margin-bottom: 5px; }
+.player-cell > .cp { margin-left: 0; }
+.recruiter-name { font-variant-ligatures: none; }
 #ctable td select,#ctable td input:not([type="checkbox"]) { min-height: 34px; padding: 6px 8px; font-size: 12px; margin: 0; }
 /* Keep the complete workflow status visible, including the native arrow. */
 #ctable .candidate-status { display: block; min-height: 41px; min-width: 164px; width: 100%; padding: 8px 22px 8px 10px; font-size: 14px; font-weight: 700; border: 1px solid var(--status-color); color: var(--status-color); background: color-mix(in srgb,var(--status-color) 12%,var(--surface)); border-radius: 7px; cursor: pointer; }
@@ -249,7 +255,9 @@ td.n .small { white-space: normal; }
   .stack td:first-child::before,.stack td[data-l=""]::before { display: none; }
   .stack td:last-child { grid-column: 1/-1; display: flex; gap: 9px; align-items: center; }
   #stable td:last-child .btn,#stable td:last-child .cp { width: auto; margin: 0; flex: 1; min-height: 37px; }
-  #ctable td:nth-child(9) { grid-column: 1/-1; }
+  #ctable .candidate-note,#ctable .recruiter-cell { grid-column: 1/-1; }
+  .player-name,.recruiter-name { font-size: clamp(10.5px,3.2vw,13px) !important; }
+  .result-player-name { font-size: clamp(10.5px,3.2vw,22px); }
   #ctable td:nth-child(2) { grid-column: 1/-1; width: auto; }
   #ctable .candidate-status { min-width: 0; width: 100%; font-size: 16px; min-height: 44px; }
   .stack td:empty { display: none; }
