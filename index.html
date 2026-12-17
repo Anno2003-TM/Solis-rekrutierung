@@ -203,10 +203,11 @@ const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
 'Erstkontakt':`Moin {name},
-bin bei SOLX und hab dich grad gesehen, spielst echt stark. Hast du Bock auf nen Clan? Wir machen abends Bollwerk, Vorstöße und Manöver und quatschen dabei im Discord. Sind ne entspannte Truppe, keiner wird angemacht wenn mal was schiefgeht.
-Wenn du Lust hast schreib einfach zurück, dann kommste mal auf ein paar Gefechte mit.`,
-'Kurz (Ingame-Chat)':`Moin {name}, suchst du zufällig nen Clan? SOLX zockt abends Bollwerk/Vorstöße, deutsch, Discord. Hätt Bock dich mal mitzunehmen 👍`,
-'Nachfassen':`Hey {name}, nochmal kurz wegen SOLX. Falls du noch Lust hast komm einfach mal in den Discord und fahr ne Runde mit. Wenn nicht auch kein Ding 🙂`
+bin bei SOLX und hab dich grad gesehen, spielst echt stark. Hast du Bock auf nen Clan? Wir machen Bollwerk, Vorstöße und Manöver und quatschen dabei im Discord. Sind ne entspannte Truppe.
+Wenn du Lust hast schau einfach mal vorbei und fahr ein paar Gefechte mit: https://discord.gg/BCSJ73JzH`,
+'Kurz (Ingame-Chat)':`Moin {name}, suchst du zufällig nen Clan? SOLX zockt Bollwerk/Vorstöße, deutsch, Discord. Hätt Bock dich mal mitzunehmen 👍`,
+'Nachfassen':`Hey {name}, nochmal kurz wegen SOLX. Falls du noch Lust hast komm einfach mal in den Discord und fahr ne Runde mit: https://discord.gg/BCSJ73JzH
+Wenn nicht auch kein Ding 🙂`
 };
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
