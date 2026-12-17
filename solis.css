@@ -1,11 +1,11 @@
 /* SOLX Solis – solar gold, ivory and charcoal. */
 :root {
   color-scheme: dark;
-  --bg: #111214; --panel: #1a1b1e; --surface: #202125; --surface-2: #26272b;
-  --ink: #f5f0e5; --mute: #a7a5a0; --line: #343438; --line-strong: #48443c;
-  --sun: #f2c56c; --sun-strong: #ffd994; --gold-soft: #332a1c; --gold-text: #f4cd83;
+  --bg: #141311; --panel: #1c1b19; --surface: #23211e; --surface-2: #2a2723;
+  --ink: #f1ece2; --mute: #b0aaa0; --line: #37342e; --line-strong: #51493c;
+  --sun: #d7af69; --sun-strong: #e9c88b; --gold-soft: #30271d; --gold-text: #e8c68a;
   --ok: #8bd1a2; --bad: #f2938d; --warn: #f2c56c;
-  --header: #171719; --shadow: 0 12px 32px #00000020; --radius: 12px;
+  --header: #191714; --shadow: 0 12px 32px #00000020; --radius: 12px;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 :root[data-theme="light"] {
@@ -34,10 +34,10 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 
 /* Compact clan identity and action navigation, without taking table space. */
 .site-header { position: sticky; z-index: 20; top: 0; background: var(--header); border-bottom: 1px solid var(--line); box-shadow: 0 4px 18px #00000013; }
-.site-header::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, #b27b32 18%, #ffe1a1 48%, #b27b32 77%, transparent); pointer-events: none; }
+.site-header::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, #7a5b32, #c0a065 24%, #7a5b32 53%, transparent); opacity: .8; pointer-events: none; }
 .header-inner { max-width: 1680px; margin: auto; display: flex; align-items: center; gap: 23px; padding: 14px 28px 0; }
 .brand { display: flex; align-items: center; gap: 11px; flex: 0 0 auto; padding: 0 12px 10px 0; }
-.brand-emblem { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 0 12px #e6af4b38); }
+.brand-emblem { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 0 9px #caa05a35); }
 .brand h1 { font-size: 27px; line-height: 1; white-space: nowrap; }
 .brand h1 span { color: var(--gold-text); font-size: .73em; letter-spacing: .045em; }
 .brand small { display: block; color: var(--mute); font-size: 11px; font-weight: 600; margin-top: 5px; }
@@ -56,7 +56,7 @@ section.on { display: block; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin: 0 0 20px; }
 .page-head h2 { font-family: "Saira Condensed", Inter, sans-serif; font-size: clamp(32px,3vw,40px); letter-spacing: .005em; font-weight: 700; }
 .page-head p { color: var(--mute); max-width: 82ch; margin-top: 5px; }
-.page-head .title-accent { display: block; width: 32px; height: 3px; background: var(--sun); border-radius: 9px; margin-bottom: 9px; }
+.page-head .title-accent { display: block; width: 24px; height: 2px; background: var(--sun); opacity: .78; border-radius: 9px; margin-bottom: 9px; }
 .page-head .subtle-link { display: inline-flex; align-items:center; flex: 0 0 auto; margin-top: 9px; color: var(--mute); font-size: 12px; }
 .page-head .subtle-link:hover { color: var(--gold-text); }
 
@@ -102,8 +102,8 @@ input:hover, textarea:hover, select:hover { border-color: color-mix(in srgb,var(
 input:focus, textarea:focus, select:focus { border-color: var(--sun); box-shadow: 0 0 0 3px color-mix(in srgb,var(--sun) 15%,transparent); }
 input[type="checkbox"] { width: 17px !important; height: 17px !important; min-height: 0; margin: 0; padding: 0; accent-color: var(--sun); cursor: pointer; vertical-align: middle; }
 textarea { min-height: 110px; resize: vertical; }
-.btn { display: inline-flex; justify-content: center; align-items: center; border: 1px solid transparent; border-radius: 7px; padding: 9px 13px; min-height: 39px; background: linear-gradient(140deg,#fbd58b,#deb05c); color: #281d0b; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; transition: background .12s,border-color .12s; }
-.btn:hover:not(:disabled) { background: #ffe3a7; }
+.btn { display: inline-flex; justify-content: center; align-items: center; border: 1px solid transparent; border-radius: 7px; padding: 9px 13px; min-height: 39px; background: #d3af70; color: #251b0c; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; transition: background .12s,border-color .12s; }
+.btn:hover:not(:disabled) { background: #e3c18a; }
 .btn.alt { background: var(--surface); border-color: var(--line-strong); color: var(--ink); font-weight: 600; }
 .btn.alt:hover:not(:disabled) { color: var(--gold-text); border-color: var(--sun); background: var(--gold-soft); }
 .cp { color: var(--mute); background: transparent; border: 1px solid var(--line); padding: 3px 7px; border-radius: 5px; font: 600 11px Inter,system-ui,sans-serif; cursor: pointer; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
@@ -173,7 +173,7 @@ td.n .small { white-space: normal; }
 .ok { color: var(--ok); }.bad { color: var(--bad); }.warn { color: var(--warn); }
 .big { font: 700 34px "Saira Condensed",Inter,sans-serif; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .bar { height: 6px; background: var(--surface-2); overflow: hidden; border-radius: 99px; margin-top: 8px; }
-.bar i { display: block; height: 100%; background: linear-gradient(90deg,#bd8735,#f8d68f); }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg,#96723f,#d9b677); }
 #results .grid > div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
 #results .card h3,.card #cres h3 { font-size: 21px !important; }
 .compact-form { max-width: 940px; }
