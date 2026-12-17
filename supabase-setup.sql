@@ -1,5 +1,5 @@
 -- SOLX Rekrutierung: gemeinsame Kandidatenliste
--- 1. Ersetze unten BEIDE Male  HIER-DEIN-CLAN-SCHLUESSEL  durch ein eigenes Passwort
+-- 1. Ersetze unten  HIER-DEIN-CLAN-SCHLUESSEL  durch ein eigenes Passwort
 --    (z. B. 20 zufällige Zeichen). Das gibst du nur euren Rekrutierern.
 -- 2. In Supabase: SQL Editor > New query > alles einfügen > Run.
 
@@ -25,10 +25,18 @@ create trigger candidates_touch before update on public.candidates
 
 alter table public.candidates enable row level security;
 
+create or replace function public.solx_key_ok() returns boolean
+language sql stable as $$
+  select coalesce(current_setting('request.headers', true)::json ->> 'x-clan-key', '')
+         = 'HIER-DEIN-CLAN-SCHLUESSEL'
+$$;
+
 drop policy if exists "nur mit Clan-Schluessel" on public.candidates;
 create policy "nur mit Clan-Schluessel" on public.candidates
   for all to anon
-  using      ((current_setting('request.headers', true)::json ->> 'x-clan-key') = 'HIER-DEIN-CLAN-SCHLUESSEL')
-  with check ((current_setting('request.headers', true)::json ->> 'x-clan-key') = 'HIER-DEIN-CLAN-SCHLUESSEL');
+  using (public.solx_key_ok())
+  with check (public.solx_key_ok());
 
 grant select, insert, update, delete on public.candidates to anon;
+revoke execute on function public.solx_key_ok() from public;
+grant execute on function public.solx_key_ok() to anon;

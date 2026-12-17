@@ -172,8 +172,8 @@ a{color:inherit}
 /* ==== Konfiguration: hier einmal eintragen ==== */
 const CFG={
   appId:'',   // Wargaming Application-ID (Mobile)
-  sbUrl:'',   // Supabase Project URL, z. B. https://xyz.supabase.co
-  sbKey:''    // Supabase anon/public key
+  sbUrl:'https://fexpluhacyhhiypkmadl.supabase.co',   // Supabase Project URL, z. B. https://xyz.supabase.co
+  sbKey:'sb_publishable_qzIh5qJZnRf9KlB8FFt2dw_eLJ7avux'    // Supabase anon/public key
 };
 /* ============================================== */
 const API='https://api.worldoftanks.eu/wot/';
@@ -347,7 +347,7 @@ function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status
 async function sb(method,q,body,prefer){
   const key=$('ckey').value.trim();
   if(!key)throw new Error('Bitte unter „Einstellungen“ den Clan-Schlüssel eintragen.');
-  const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,Authorization:'Bearer '+CFG.sbKey,'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
+  const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
   if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Schlüssel falsch?':'Datenbank-Fehler '+r.status)}
   return r.status===204?null:r.json();
 }
