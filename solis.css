@@ -300,3 +300,21 @@ td.n .small { white-space: normal; }
 #overview .recruiter-name { white-space:nowrap; }
 @media (max-width:1450px) { .header-inner { flex-wrap:wrap; gap:12px; padding-top:10px; } .header-actions { margin-left:auto; padding-bottom:0; } nav { order:3; flex-basis:100%; min-height:48px; overflow-x:auto; scrollbar-width:thin; } nav button { padding:8px 14px 11px; } }
 @media (max-width:720px) { #personal-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } #overview .overview-table { min-width:540px; } }
+
+/* Scout: contact workflow first, list maintenance second. Compact two-row action group. */
+#stable .scout-action-heading { text-align:center; }
+#stable .scout-action-cell { width:246px; min-width:232px; vertical-align:middle; }
+#stable .scout-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; width:100%; align-items:stretch; }
+#stable .scout-actions .btn { width:100%; min-height:33px; margin:0; padding:6px 7px; font-size:12px; line-height:1.2; text-align:center; white-space:nowrap; }
+#stable .scout-actions [data-wot-draft], #results .result-actions [data-wot-draft] { background:#d3af70; border-color:#d3af70; color:#251b0c; font-weight:700; }
+#stable .scout-actions [data-wot-draft]:hover:not(:disabled), #results .result-actions [data-wot-draft]:hover:not(:disabled) { background:#e3c18a; border-color:#e3c18a; color:#251b0c; }
+#stable .scout-actions .scout-contact, #results .result-actions .scout-contact { color:var(--gold-text); border-color:color-mix(in srgb,var(--sun) 60%,var(--line)); background:var(--gold-soft); }
+#stable .scout-actions .scout-contact:hover:not(:disabled), #results .result-actions .scout-contact:hover:not(:disabled) { color:var(--ink); border-color:var(--sun); }
+#stable .scout-actions .scout-dismiss { color:var(--mute); border-color:var(--line); background:transparent; }
+#stable .scout-actions .scout-dismiss:hover:not(:disabled) { color:var(--bad); border-color:var(--bad); background:color-mix(in srgb,var(--bad) 8%,var(--surface)); }
+#stable .scout-actions .scout-dismiss:only-child { grid-column:2; }
+#stable .scout-actions:not(:has([data-wot-draft])) .scout-dismiss:not(:only-child) { grid-column:2; }
+@media (max-width:720px) {
+  #stable .scout-action-cell { width:100%; min-width:0; }
+  #stable .scout-actions .btn { min-height:40px; font-size:13px; }
+}
