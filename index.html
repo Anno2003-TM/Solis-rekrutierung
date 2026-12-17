@@ -103,7 +103,7 @@ a{color:inherit}
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
 <p class="note" id="lst"></p>
-<div class="scroll"><table class="stack" id="ctable"><thead><tr><th>Spieler</th><th>Status</th><th>Angeschrieben von</th><th>Meta-DPG</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table class="stack" id="ctable"><thead><tr><th>Spieler</th><th>Status</th><th>Angeschrieben von</th><th>Deutsch</th><th>Meta-DPG</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
@@ -153,10 +153,10 @@ a{color:inherit}
 <div><label for="c_days">Max. Tage seit letztem Gefecht</label><input id="c_days" type="number"></div>
 <div><label for="c_noclan">Clanzugehörigkeit</label><select id="c_noclan"><option value="1">clanlos oder Clan inaktiv</option><option value="0">egal (nur anzeigen)</option></select></div>
 <div><label for="c_inact">Clan gilt als inaktiv unter (% aktive Mitglieder)</label><input id="c_inact" type="number" step="5"></div>
-<div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Spielclient auf Deutsch</option><option value="">egal (nur anzeigen)</option></select></div>
+<div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Deutsch (in der Liste abhaken)</option><option value="">egal</option></select></div>
 </div>
 <div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst"></span></div>
-<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern, nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache erkennt das Tool an der Spielclient-Sprache; wer auf Englisch spielt, aber Deutsch spricht, landet als „Knapp“ und nicht als „Passt nicht“.</p>
+<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern, nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
 </div>
 <div class="card">
 <h2 style="font-size:28px">T10-Meta-Panzer</h2>
@@ -179,7 +179,7 @@ const CFG={
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse'];
 const DEF={dpg:2700,t10b:100,wr:52,days:14,noclan:'1',inact:30,lang:'de'};
-const META_DEF=['Kpz 50 t','Chieftain','60TP','Obj. 277','Obj. 279','Obj. 780','Progetto 65','Super Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01','Carro 45','Obj. 140','Leopard 1','BZ-75','Concept 1B','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Elc EVEN 90','Obj. 268/4','T110E5'];
+const META_DEF=['Chieftain','60TP','Obj. 277','Obj. 279 (e)','Obj. 780','Progetto 65','S. Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01 K','Carro 45 t','Obj. 140','Leopard 1','BZ-75','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Obj. 268/4','T110E5','Kpz. 07 P(E)'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
 'Erstkontakt':`Hi {name}! 👋
@@ -227,7 +227,7 @@ async function t10Ids(){
     for(const[k,x]of Object.entries(j.data||{}))v[k]=x.short_name||x.name;tot=j.meta?.page_total||1;p++}while(p<=tot);
   save('t10',{at:Date.now(),v});return v;
 }
-function metaDefault(t10){const want=META_DEF.map(norm);return Object.keys(t10).filter(id=>{const n=norm(t10[id]);return want.some(w=>n===w||n.startsWith(w))})}
+function metaDefault(t10){const want=META_DEF.map(norm);return Object.keys(t10).filter(id=>want.includes(norm(t10[id])))}
 async function metaSet(){const t10=await t10Ids();const s=load('meta',null);return{t10,meta:new Set((s||metaDefault(t10)).map(String))}}
 async function resolveNames(names){
   const ids={};
@@ -288,7 +288,7 @@ function judge(p){
   r.push({k:'Meta-Gefechte',ok:mb>=c.t10b,soft:mb>=c.t10b/2});
   r.push({k:'Siegrate',ok:p.wr!=null&&p.wr>=c.wr,soft:p.wr!=null&&p.wr>=c.wr-1.5});
   const dd=days(p.last);r.push({k:'Aktiv',ok:dd!=null&&dd<=c.days});
-  if(c.lang)r.push({k:'Deutsch',ok:p.lang===c.lang,soft:true});
+  if(c.lang&&(p.de||p.lang))r.push({k:'Deutsch',ok:!!p.de||p.lang===c.lang,soft:true});
   if(c.noclan==='1'){const ca=clanOf(p);r.push({k:!p.clan?'Clanlos':'Clan inaktiv',ok:!p.clan||(ca&&ca.pct<c.inact),soft:false})}
   const fails=r.filter(x=>!x.ok),hard=fails.filter(x=>!x.soft);
   const verdict=!fails.length?['ok','Passt']:!hard.length?['warn','Knapp']:['bad','Passt nicht'];
@@ -299,7 +299,7 @@ const cls=(ok,soft)=>ok?'ok':soft?'warn':'bad';
 const tomato=p=>`https://tomato.gg/stats/EU/${encodeURIComponent(p.name)}=${p.id}`;
 const lastTxt=p=>{const d=days(p.last);return d==null?'–':d===0?'heute':d===1?'gestern':`vor ${d} Tagen`};
 const clanTxt=p=>{if(!p.clan)return'<span class="ok">clanlos</span>';const ca=clanOf(p);return`[${esc(p.clan.tag)}]`+(ca?` <span class="${ca.pct<crit.inact?'ok':'note'}">(${fmt(ca.active)}/${fmt(ca.count)} aktiv${ca.pct<crit.inact?', inaktiv':''})</span>`:'')};
-const langTxt=p=>p.lang?`Spiel auf ${esc(p.lang.toUpperCase())}`:'Sprache unbekannt';
+const langTxt=p=>p.de?'<span class="ok">Deutsch bestätigt</span>':p.lang?`Spiel auf ${esc(p.lang.toUpperCase())}`:'Sprache im Gespräch klären';
 
 /* Prüfen */
 function status(t){$('status').textContent=t}
@@ -381,6 +381,7 @@ function renderList(){
    <td><b>${esc(p.name)}</b> ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td><select data-st="${p.id}" aria-label="Status">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
    <td>${contactTxt(p)}</td>
+   <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}</td>
    <td><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
@@ -388,6 +389,7 @@ function renderList(){
   const contact=c=>{if(!me()){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}c.contacted_by=me();c.contacted_at=new Date().toISOString();return true};
   tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{const c=get(s.dataset.st);c.status=s.value;if(s.value==='Angeschrieben'&&!c.contacted_by)contact(c);saveCand(c);renderList()});
   tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{const c=get(b.dataset.me);if(!contact(c))return;if(c.status==='Neu')c.status='Angeschrieben';saveCand(c);renderList()});
+  tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c);renderList()});
   tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt))});
   tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
     const id=+b.dataset.del;cands=cands.filter(c=>c.id!==id);persist();renderList();if(SHARED){try{await sb('DELETE','?id=eq.'+id,null,'return=minimal')}catch(e){listMsg(e.message)}}}});
@@ -397,7 +399,7 @@ setInterval(()=>{if(SHARED&&$('list').classList.contains('on')&&!document.active
 $('refresh').onclick=async()=>{
   if(!cands.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
   try{const fresh=await fetchByIds(cands.map(c=>c.id),listMsg);
-    const keep=['status','note','contacted_by','contacted_at','added_by','added'];
+    const keep=['status','note','contacted_by','contacted_at','added_by','added','de'];
     for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,p,{clanAct:clanOf(p)},k)}
     persist();
     if(SHARED)await sb('POST','?on_conflict=id',cands.map(toRow),'resolution=merge-duplicates,return=minimal');
