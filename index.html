@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261217-eta">
+<link rel="stylesheet" href="solis.css?v=20261218-mod-header">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -29,6 +29,7 @@
     </nav>
     <div class="header-actions">
       <a class="clan-link" href="https://eu.wargaming.net/clans/wot/500163536/" target="_blank" rel="noopener" aria-label="SOLX Clanprofil öffnen">Clanprofil ↗</a>
+      <a class="mod-download" href="downloads/Anno-Rekrutierungs-Manager.zip" download title="Anno Rekrutierungs Manager herunterladen" aria-label="Anno Rekrutierungs Manager herunterladen">Mod herunterladen</a>
       <button class="theme-toggle" id="theme-toggle" type="button" title="Darstellung wechseln" aria-label="Helles Design aktivieren">Hell</button>
     </div>
   </div>
@@ -121,7 +122,7 @@
   <div><label for="mtext">Text (bearbeitbar, wird gespeichert)</label><textarea id="mtext"></textarea></div>
   <div><h3>Vorschau</h3><div class="msg" id="mprev"></div></div>
 </div>
-<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn" id="mopen-wot" hidden style="display:none" title="Öffnet den ungesendeten Entwurf im WoT-Privatchat">In WoT öffnen</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" aria-live="polite" class="note"></span></div>
+<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn" id="mopen-wot" title="Öffnet den ungesendeten Entwurf im WoT-Privatchat">In WoT öffnen</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" aria-live="polite" class="note"></span></div>
 </div>
 </section>
 
@@ -136,7 +137,7 @@
 <p class="note">Dein Name wird beim Hinzufügen und beim Anschreiben zugeordnet. Dein Profil und Clan-Passwort bleiben in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
-<div class="card"><h3>Anno Rekrutierungs Manager</h3><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="chat-bridge" type="checkbox" style="width:auto;margin:0"> Chatentwürfe direkt in WoT öffnen</label><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Nur in diesem Browser aktiviert. Die Standardvorlage für clanlose Spieler wird bei aktivierter Anbindung auf das WoT-Chatlimit gekürzt; eigene Vorlagen bleiben unverändert.</p><div class="row"><a class="btn" href="downloads/Anno-Rekrutierungs-Manager.zip" download>Anno Rekrutierungs Manager herunterladen</a><span class="note">v0.1.0 · Windows · eigenständig</span></div><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p><p class="note" id="recruitment-compatibility-status" aria-live="polite">Letzter lokaler Test: WoT EU 2.4.2.2. GitHub-Kompatibilitätsstatus wird geladen …</p></div>
+<div class="card"><h3>Anno Rekrutierungs Manager</h3><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Den Manager kannst du oben im Menü herunterladen. Die Standardvorlage für clanlose Spieler ist auf das WoT-Chatlimit gekürzt; eigene Vorlagen bleiben unverändert.</p><p class="note">v0.1.0 · Windows · eigenständig</p><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p><p class="note" id="recruitment-compatibility-status" aria-live="polite">Letzter lokaler Test: WoT EU 2.4.2.2. GitHub-Kompatibilitätsstatus wird geladen …</p></div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
 <p class="note">Das Tool liest die öffentlichen Spielerdaten über die offizielle Wargaming-API. Dafür braucht es eine kostenlose Application-ID: auf <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> mit deinem WG-Konto anmelden, „Add application“, Typ <b>Mobile / Standalone</b>, Namen vergeben, die ID hier eintragen.</p>
@@ -199,7 +200,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const load=(k,d)=>{try{const v=localStorage.getItem('solx.'+k);return v?JSON.parse(v):d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}};
-let chatBridge=load('chatBridge',false)===true;
 let crit=Object.assign({},DEF,load('crit',{}));
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
@@ -507,7 +507,7 @@ if(texts['Im Clan']==null&&texts['Spieler in anderem Clan']!=null)texts['Im Clan
 if(texts['Nachhacken']==null&&texts['Nachfassen']!=null)texts['Nachhacken']=texts['Nachfassen'];
 save('texts',texts);
 const templateFor=p=>p?.clan?'Im Clan':'Clanlos';
-const templateText=k=>texts[k]??(chatBridge&&k==='Clanlos'?DRAFT_CLANLESS:TPL[k])??'';
+const templateText=k=>texts[k]??(k==='Clanlos'?DRAFT_CLANLESS:TPL[k])??'';
 const textFor=(p,k)=>String(templateText(k)).replaceAll('{name}',p?.name||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
 async function readRecruitmentCompatibility(){
   const el=$('recruitment-compatibility-status');if(!el)return;
@@ -522,7 +522,7 @@ async function readRecruitmentCompatibility(){
   }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
 }
 function draftBtn(p,source){
-  if(!chatBridge||p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
+  if(p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
   return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Privatchat öffnen und passenden Text einsetzen – kein Versand">In WoT öffnen</button>`;
 }
 function draftUri(p,text){
@@ -532,7 +532,6 @@ function draftUri(p,text){
   return 'solx-draft://open?account='+encodeURIComponent(p.id)+'&name='+encodeURIComponent(p.name)+'&text='+encodeURIComponent(draft);
 }
 function openDraft(p,text){
-  if(!chatBridge)return;
   try{
     const uri=draftUri(p,text);
     candidateMsg('WoT-Chat wird geöffnet. Empfänger und Entwurf prüfen, anschließend selbst Enter drücken.');
@@ -541,7 +540,7 @@ function openDraft(p,text){
   }catch(e){candidateMsg(e.message,true);$('mst').textContent=e.message;}
 }
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted||!chatBridge)return;
+  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted)return;
   const source=b.dataset.wotSource==='results'?last:b.dataset.wotSource==='list'?cands:(scout?.candidates||[]);
   const p=source.find(x=>String(x.id)===b.dataset.wotDraft);
   if(!p||!Object.prototype.hasOwnProperty.call(p,'clan')){candidateMsg('Clanzugehörigkeit nicht bekannt. Bitte Spieler neu prüfen.',true);return;}
@@ -576,14 +575,6 @@ $('mtpl').onchange=renderMsg;$('mname').oninput=selectMessageTarget;
 $('mtext').oninput=()=>{texts[curTpl()]=$('mtext').value;save('texts',texts);prev()};
 $('mreset').onclick=()=>{delete texts[curTpl()];save('texts',texts);$('mtext').dataset.k='';renderMsg()};
 $('mcopy').onclick=()=>copy($('mprev').textContent,$('mst'));
-$('mopen-wot').hidden=!chatBridge;$('mopen-wot').style.display=chatBridge?'':'none';
-$('chat-bridge').checked=chatBridge;
-$('chat-bridge').onchange=()=>{
-  chatBridge=$('chat-bridge').checked;save('chatBridge',chatBridge);
-  $('mopen-wot').hidden=!chatBridge;$('mopen-wot').style.display=chatBridge?'':'none';
-  $('mtext').dataset.k='';renderMsg();
-  if(last.length)renderResults();renderScout();renderList();
-};
 $('mopen-wot').onclick=e=>{
   if(!e.isTrusted)return;
   const p=knownPlayer($('mname').value);
