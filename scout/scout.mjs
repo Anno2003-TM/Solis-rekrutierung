@@ -23,7 +23,7 @@ const C = {
   recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
   recentMinBattles: 15,  // mindestens X Meta-Gefechte im Zeitraum
 };
-const META = ['Chieftain','60TP','Obj. 277','Obj. 279 (e)','Obj. 780','Progetto 65','S. Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01 K','Carro 45 t','Obj. 140','Leopard 1','BZ-75','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Obj. 268/4','T110E5','Kpz. 07 P(E)'];
+const META = ['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
