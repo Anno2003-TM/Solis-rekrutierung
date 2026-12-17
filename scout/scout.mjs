@@ -282,13 +282,30 @@ async function main() {
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
       why: !cl ? 'clanlos' : cl.mini && !cl.inactive ? 'Mini-Clan' : cl.mini ? 'Mini-Clan' : 'Clan inaktiv' };
   })).filter(Boolean).sort((x, y) => (y.rdpg ?? y.mdpg) - (x.rdpg ?? x.mdpg));
+  // Compare only like-for-like Recent-DPG observations from the last successful run.
+  const OUT = new URL('../scout.json', import.meta.url);
+  let previous = null;
+  try { if (existsSync(OUT)) previous = JSON.parse(readFileSync(OUT, 'utf8')); }
+  catch (e) { console.warn('Vorheriger Scout-Stand nicht lesbar:', e.message); }
+  const previousById = new Map((previous?.candidates || []).map(p => [String(p.id), p]));
+  if (Number.isFinite(Date.parse(previous?.generated_at))) {
+    for (const p of found) {
+      const old = previousById.get(String(p.id));
+      if (Number.isFinite(p.rdpg) && Number.isFinite(old?.rdpg) &&
+          p.rsrc && p.rsrc === old.rsrc && p.rdays === old.rdays && p.rdays > 0) {
+        p.rtrend = p.rdpg - old.rdpg;
+        p.rprevious = old.rdpg;
+        p.rprevious_at = previous.generated_at;
+      }
+    }
+  }
   for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
   mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
   writeFileSync(HIST, JSON.stringify(hist));
   const withRecent = found.filter(x => x.rdpg != null).length;
 
   const out = { generated_at: new Date().toISOString(), full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
-  writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
+  writeFileSync(OUT, JSON.stringify(out));
   console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed, 'Abstand am Ende ms:', tomatoGap);
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);

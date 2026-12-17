@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261218-recent">
+<link rel="stylesheet" href="solis.css?v=20261218-workflow">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -24,6 +24,7 @@
       <button role="tab" id="tab-check" aria-controls="check" data-t="check" aria-selected="false">Spieler prüfen</button>
       <button role="tab" id="tab-clans" aria-controls="clans" data-t="clans" aria-selected="false">Clans durchsuchen</button>
       <button role="tab" id="tab-list" aria-controls="list" data-t="list" aria-selected="false">Kandidaten <span class="nav-count" id="cnt"></span></button>
+      <button role="tab" id="tab-overview" aria-controls="overview" data-t="overview" aria-selected="false">Übersicht</button>
       <button role="tab" id="tab-msg" aria-controls="msg" data-t="msg" aria-selected="false">Nachricht</button>
       <button role="tab" id="tab-set" aria-controls="set" data-t="set" aria-selected="false">Einstellungen</button>
     </nav>
@@ -97,8 +98,8 @@
 <div class="row" style="margin-top:0">
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
-<div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p></div>
-<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Angeschrieben von</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option></select></label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
@@ -109,6 +110,15 @@
 </div>
 </section>
 
+<section id="overview" role="tabpanel" aria-labelledby="tab-overview">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Rekrutierungsübersicht</h2><p id="overview-profile"></p></div><button class="btn alt" id="overview-reload">Neu laden</button></div>
+<p class="note workflow-warning" id="workflow-warning" hidden></p>
+<div class="metrics" id="personal-metrics"></div>
+<div class="card"><h3>Erfolgsstatistik</h3><p class="note">Aufnahmen im Verhältnis zu den angeschriebenen Kandidaten, die noch in der gemeinsamen Liste stehen.</p>
+<div class="scroll"><table class="overview-table"><thead><tr><th>Rekrutierer</th><th>Angeschrieben</th><th>In Arbeit</th><th>Aufgenommen</th><th>Quote</th></tr></thead><tbody id="recruiter-stats"></tbody></table></div></div>
+<div class="card"><div class="row history-heading"><h3>Rekrutierungsverlauf</h3><button class="btn alt" id="history-all" hidden>Alle Einträge</button></div>
+<p class="note" id="history-status" aria-live="polite"></p><div class="scroll"><table class="overview-table"><thead><tr><th>Zeitpunkt</th><th>Spieler</th><th>Rekrutierer</th><th>Änderung</th></tr></thead><tbody id="history-rows"></tbody></table></div></div>
+</section>
 <section id="msg" role="tabpanel" aria-labelledby="tab-msg">
 <div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Anschreiben</h2><p>Passende Nachrichten für einzelne Spieler vorbereiten und kopieren.</p></div></div>
 <div class="card">
@@ -217,19 +227,25 @@ function recentView(p){
   const scoutValue=recentScoutIndex.get(String(p.id));
   if(!hasRecent(scoutValue))return p;
   if(hasRecent(p)&&p.recent_at&&scoutValue.recent_at&&Date.parse(p.recent_at)>Date.parse(scoutValue.recent_at))return p;
-  return {...p,rdpg:scoutValue.rdpg,rb:scoutValue.rb,rdays:scoutValue.rdays,rwr:scoutValue.rwr,rsrc:scoutValue.rsrc,recent_at:scoutValue.recent_at};
+  return {...p,rdpg:scoutValue.rdpg,rb:scoutValue.rb,rdays:scoutValue.rdays,rwr:scoutValue.rwr,rsrc:scoutValue.rsrc,recent_at:scoutValue.recent_at,rtrend:scoutValue.rtrend,rprevious:scoutValue.rprevious,rprevious_at:scoutValue.rprevious_at};
+}
+function trendBadge(p){
+  if(!Number.isFinite(p.rtrend)||!Number.isFinite(p.rprevious)||!Number.isFinite(Date.parse(p.rprevious_at))||Number(p.rdpg)-p.rprevious!==p.rtrend)return '';
+  const n=p.rtrend, direction=n>0?'up':n<0?'down':'flat', delta=(n>0?'+':'')+fmt(n);
+  const title='Gegenüber '+new Date(p.rprevious_at).toLocaleDateString('de-DE')+': '+fmt(p.rprevious)+' → '+fmt(Number(p.rdpg))+' DPG ('+delta+')';
+  return '<span class="dpg-trend '+direction+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(n>0?'↑':n<0?'↓':'→')+' '+esc(delta)+'</span>';
 }
 function recentCell(p,showDate=false){
   if(!hasRecent(p))return '<span class="note">Keine Recent-Daten</span>';
   const details=[];if(p.rb!=null)details.push(fmt(p.rb)+' Gef.');if(p.rdays!=null)details.push(fmt(p.rdays)+' Tage');if(p.rsrc)details.push(p.rsrc);
   const date=showDate?(p.recent_at&&Number.isFinite(Date.parse(p.recent_at))?'Stand '+new Date(p.recent_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'Gespeicherter Wert'):'';
-  return '<b>'+fmt(Number(p.rdpg))+'</b>'+(details.length?'<div class="small note">'+esc(details.join(' · '))+'</div>':'')+(date?'<div class="small note">'+esc(date)+'</div>':'');
+  return '<b>'+fmt(Number(p.rdpg))+'</b>'+trendBadge(p)+(details.length?'<div class="small note">'+esc(details.join(' · '))+'</div>':'')+(date?'<div class="small note">'+esc(date)+'</div>':'');
 }
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
-function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
+function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory()});else loadHistory()}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 document.querySelector('nav').addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -379,10 +395,12 @@ function renderResults(){
 /* Kandidaten (gemeinsam über Supabase, sonst lokal) */
 const SHARED=!!(CFG.sbUrl&&CFG.sbKey);
 const me=()=>$('me').value.trim();
-const STATS_SKIP=['status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
+let workflowReady=!SHARED, listLoaded=!SHARED, historyFilter=null;
+const sameNick=(a,b)=>!!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();
+const STATS_SKIP=['reserved_by','reserved_at','status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
 function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SKIP.includes(k)&&k!=='id'&&k!=='name')stats[k]=v;
   return{id:c.id,name:c.name,status:c.status,note:c.note||'',contacted_by:c.contacted_by||null,contacted_at:c.contacted_at||null,added_by:c.added_by||null,updated_by:me()||null,stats}}
-function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at}}
+function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at,reserved_by:r.reserved_by||null,reserved_at:r.reserved_at||null}}
 async function sb(method,q,body,prefer){
   const key=$('ckey').value.trim();
   if(!key)throw new Error('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');
@@ -404,18 +422,33 @@ function candidateMsg(t,error=false){
   const active=document.querySelector('section.on')?.id,el=active==='scout'?$('saction'):active==='check'?$('caction'):null;
   if(el){el.textContent=t;el.hidden=!t;el.classList.toggle('bad',error)}
 }
+async function workflowRequest(path,method='GET',body){
+  const key=$('ckey').value.trim();if(!key)throw new Error('Clan-Passwort fehlt.');
+  const response=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key},body:body?JSON.stringify(body):undefined});
+  if(!response.ok)throw new Error('Datenbankoperation nicht möglich. Bitte Liste neu laden oder Datenbank-Erweiterung prüfen.');
+  const raw=await response.text();return raw.trim()?JSON.parse(raw):null;
+}
 async function syncList(){
   if(!SHARED){persist();return}
-  if(!$('ckey').value.trim()){listMsg('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');return}
+  if(!$('ckey').value.trim()){listLoaded=false;workflowReady=false;listMsg('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');return}
   try{const base=CFG.sbUrl.replace(/\/$/,'');const k=await fetch(base+'/rest/v1/rpc/solx_key_ok',{method:'POST',headers:{apikey:CFG.sbKey,'Content-Type':'application/json','x-clan-key':$('ckey').value.trim()},body:'{}'}).then(r=>r.json()).catch(()=>null);
-    if(k===false){listMsg('Clan-Passwort falsch, bitte unter „Einstellungen“ prüfen.');return}
-    const rows=await sb('GET','?select=*&order=added_at.desc');if(!Array.isArray(rows))throw new Error('Datenbank hat keine gültige Kandidatenliste zurückgegeben.');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
-  catch(e){listMsg(e.message)}
+    if(k===false){listLoaded=false;workflowReady=false;listMsg('Clan-Passwort falsch, bitte unter „Einstellungen“ prüfen.');return}
+    const rows=await sb('GET','?select=*&order=added_at.desc');if(!Array.isArray(rows))throw new Error('Datenbank hat keine gültige Kandidatenliste zurückgegeben.');cands=rows.map(fromRow);listLoaded=true;
+    if(rows.length)workflowReady=Object.prototype.hasOwnProperty.call(rows[0],'reserved_by');
+    else try{await sb('GET','?select=reserved_by&limit=1');workflowReady=true}catch{}
+    persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
+  catch(e){listLoaded=false;workflowReady=false;listMsg(e.message)}
 }
-async function saveCand(c){
+async function saveCand(c,fields){
   c.updated_by=me();
   if(!SHARED){persist();return true}
-  try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.');return true}catch(e){listMsg(e.message);return false}
+  try{
+    if(fields){const row=toRow(c),patch={updated_by:me()||null};for(const field of fields)patch[field]=row[field];
+      const saved=await sb('PATCH','?id=eq.'+encodeURIComponent(c.id),patch,'return=representation');
+      if(!Array.isArray(saved)||!saved.length)throw new Error('Kandidat wurde inzwischen entfernt.');
+      Object.assign(c,fromRow(saved[0]));
+    }else await sb('POST','?on_conflict=id',[toRow(c)],'resolution=ignore-duplicates,return=minimal');
+    listMsg('Gespeichert.');return true}catch(e){listMsg(e.message);return false}
 }
 const pendingAdds=new Set();
 async function addCand(p,status='Neu'){
@@ -454,13 +487,22 @@ async function addCand(p,status='Neu'){
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
 $('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
+$('owner-filter').onchange=renderList;
 $('candidate-query').oninput=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
-function contactTxt(p){return p.contacted_by?`<span class="recruiter-name">${esc(p.contacted_by)}</span><div class="small note">${dt(p.contacted_at)}</div>`:p.status==='Aussortiert'?'–':`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
-function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))}
+function contactTxt(p){
+  if(p.contacted_by)return '<span class="recruiter-name">'+esc(p.contacted_by)+'</span><div class="small note">'+dt(p.contacted_at)+'</div>';
+  if(p.status==='Aussortiert')return '–';
+  const claim='<button class="btn alt" data-me="'+p.id+'">Angeschrieben</button>';
+  if(p.reserved_by)return '<span class="reservation-label">Reserviert</span><span class="recruiter-name">'+esc(p.reserved_by)+'</span><div class="small note">'+dt(p.reserved_at)+'</div>'+(sameNick(p.reserved_by,me())?'<div class="recruiter-actions">'+claim+'<button class="btn alt" data-release="'+p.id+'">Freigeben</button></div>':'');
+  if(['Abgelehnt','Kein Interesse','Aufgenommen'].includes(p.status))return '–';
+  return '<div class="recruiter-actions">'+(workflowReady&&p.status==='Neu'?'<button class="btn alt" data-reserve="'+p.id+'">Reservieren</button>':'')+claim+'</div>';
+}
+function ownerMatches(c,owner){return !owner||owner==='reserved'&&sameNick(c.reserved_by,me())||owner==='mine'&&sameNick(c.contacted_by,me())||owner==='free'&&!c.reserved_by&&!c.contacted_by}
+function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))&&ownerMatches(c,$('owner-filter').value)}
 function renderList(){
   const f=$('flt').value,q=$('candidate-query').value.trim().toLowerCase(),ps=sortRows(cands.filter(c=>matchesCandidate(c,f,q)).map(recentView),sortC);markSort('ctable',sortC);
-  $('candidate-match-count').textContent=fmt(ps.length)+(ps.length===1?' Kandidat':' Kandidaten')+(q||f?' · gefiltert':'');
+  $('candidate-match-count').textContent=fmt(ps.length)+(ps.length===1?' Kandidat':' Kandidaten')+(q||f||$('owner-filter').value?' · gefiltert':'');
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
@@ -470,15 +512,15 @@ function renderList(){
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}${p.role?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
-   <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
+   <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
   // Claim the unassigned contact atomically; another recruiter may have claimed it since loading.
   const claim=async (c,forceContactStatus=false)=>{
-    const by=me();if(!by){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}
+    const by=me();if(!c||!by){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}if(c.reserved_by&&!sameNick(c.reserved_by,by)){listMsg('Dieser Kandidat ist bereits für '+c.reserved_by+' reserviert.');return false}
     const patch={status:forceContactStatus||c.status==='Neu'?'Angeschrieben':c.status,contacted_by:by,contacted_at:new Date().toISOString(),updated_by:by};
     try{
       if(SHARED){
-        const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(c.id)+'&contacted_by=is.null&status=eq.'+encodeURIComponent(c.status),patch,'return=representation');
+        const rows=workflowReady?await workflowRequest('rpc/solx_claim_candidate','POST',{p_id:c.id,p_actor:by,p_status:c.status,p_force_status:forceContactStatus}):await sb('PATCH','?id=eq.'+encodeURIComponent(c.id)+'&contacted_by=is.null&status=eq.'+encodeURIComponent(c.status),patch,'return=representation');
         let row=Array.isArray(rows)?rows[0]:null;
         if(!row){
           const existing=await sb('GET','?id=eq.'+encodeURIComponent(c.id)+'&select=*');
@@ -487,26 +529,92 @@ function renderList(){
           listMsg('Der Kandidat wurde inzwischen geändert. Bitte erneut prüfen.');return false;
         }
         Object.assign(c,fromRow(row));
-      }else Object.assign(c,patch);
+      }else Object.assign(c,patch,{reserved_by:null,reserved_at:null});
       persist();listMsg('Angeschrieben von '+by+' gespeichert.');return true;
     }catch(e){listMsg(e.message);return false}
   };
-  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by){if(c.status==='Aussortiert'){s.value=c.status;listMsg('Bitte Kandidaten zuerst wieder auf Neu setzen.');return} await claim(c,true);renderList();return}const old=c.status;c.status=s.value;if(!await saveCand(c))c.status=old;renderList()});
+  const reserve=async(c,release)=>{
+    if(!c||!me()){listMsg('Bitte zuerst deinen WoT-Namen hinterlegen.');return}
+    try{
+      if(SHARED){
+        const rows=await workflowRequest('rpc/solx_reserve_candidate','POST',{p_id:c.id,p_actor:me(),p_release:release});
+        if(!Array.isArray(rows)||!rows.length){await syncList();listMsg('Kandidat wurde inzwischen geändert.');return}
+        Object.assign(c,fromRow(rows[0]));
+      }else if(release?sameNick(c.reserved_by,me()):!c.reserved_by&&!c.contacted_by&&c.status==='Neu'){
+        Object.assign(c,{reserved_by:release?null:me(),reserved_at:release?null:new Date().toISOString()});
+      }else return;
+      persist();listMsg(release?'Reservierung freigegeben.':'Für '+me()+' reserviert.');
+    }catch(e){listMsg(e.message)}
+  };
+  tb.querySelectorAll('[data-reserve],[data-release]').forEach(b=>b.onclick=async()=>{b.disabled=true;await reserve(get(b.dataset.reserve||b.dataset.release),b.hasAttribute('data-release'));renderList()});
+  tb.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{historyFilter={id:Number(b.dataset.history),name:get(b.dataset.history)?.name};tab('overview')});
+  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by){if(c.status==='Aussortiert'){s.value=c.status;listMsg('Bitte Kandidaten zuerst wieder auf Neu setzen.');return} await claim(c,true);renderList();return}const old=c.status;if(c.reserved_by&&!sameNick(c.reserved_by,me())){s.value=old;listMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.');return}c.status=s.value;if(!await saveCand(c,['status']))c.status=old;renderList()});
   tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=async()=>{b.disabled=true;const c=get(b.dataset.me);await claim(c);renderList()});
-  tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c);renderList()});
-  tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt))});
+  tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c,['stats']);renderList()});
+  tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt),['note'])});
   tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
-    const id=+b.dataset.del;cands=cands.filter(c=>c.id!==id);persist();renderList();if(SHARED){try{await sb('DELETE','?id=eq.'+id,null,'return=minimal')}catch(e){listMsg(e.message)}}}});
+    const id=+b.dataset.del,c=get(id);if(c?.reserved_by&&!sameNick(c.reserved_by,me())){listMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.');return}
+    try{if(SHARED){if(workflowReady){const deleted=await workflowRequest('rpc/solx_remove_candidate','POST',{p_id:id,p_actor:me()});if(deleted!==true)throw new Error('Kandidat wurde inzwischen geändert.')}else await sb('DELETE','?id=eq.'+id,null,'return=minimal')}
+      cands=cands.filter(c=>c.id!==id);persist();renderList();
+    }catch(e){listMsg(e.message)}}});
 }
+
+function renderOverview(){
+  $('overview-profile').textContent=me()?'Deine Aufgaben und der Fortschritt des Teams · '+me():'Trage deinen Namen unter Einstellungen ein, um deine Aufgaben zu sehen.';
+  const warning=$('workflow-warning');warning.hidden=!SHARED||workflowReady;
+  warning.textContent=!listLoaded?'Gemeinsame Kandidatenliste noch nicht geladen. Prüfe bei Bedarf das Clan-Passwort.':'Reservierungen und Verlauf werden nach Aktivierung der Supabase-Erweiterung verfügbar.';
+  const all=cands.filter(c=>c.status!=='Aussortiert');
+  const metrics=[
+    ['Meine Reservierungen',all.filter(c=>sameNick(c.reserved_by,me())).length,'reserved',''],
+    ['Meine Kontakte',all.filter(c=>sameNick(c.contacted_by,me())).length,'mine',''],
+    ['Meine Gespräche',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Im Gespräch').length,'mine','Im Gespräch'],
+    ['Meine Probezeit',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Probezeit').length,'mine','Probezeit'],
+    ['Ohne Zuordnung',all.filter(c=>!c.reserved_by&&!c.contacted_by&&c.status==='Neu').length,'free','Neu']
+  ];
+  $('personal-metrics').innerHTML=metrics.map(([label,count,owner,status])=>'<button class="metric personal-metric" data-owner="'+owner+'" data-filter-status="'+esc(status)+'"'+((!me()&&owner!=='free')||(!workflowReady&&owner==='reserved')?' disabled':'')+'><span class="metric-label">'+esc(label)+'</span><strong class="metric-value">'+(listLoaded?fmt(count):'–')+'</strong></button>').join('');
+  $('personal-metrics').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    $('owner-filter').value=b.dataset.owner;$('flt').value=b.dataset.filterStatus;$('candidate-query').value='';tab('list')
+  });
+  const grouped=new Map();
+  for(const c of cands){if(!c.contacted_by)continue;const key=c.contacted_by.toLowerCase(),a=grouped.get(key)||{name:c.contacted_by,total:0,open:0,joined:0};a.total++;if(['Angeschrieben','Im Gespräch','Probezeit'].includes(c.status))a.open++;if(c.status==='Aufgenommen')a.joined++;grouped.set(key,a)}
+  const recruiters=[...grouped.values()].sort((a,b)=>b.joined-a.joined||b.total-a.total||a.name.localeCompare(b.name));
+  const team=recruiters.reduce((a,b)=>({name:'Team gesamt',total:a.total+b.total,open:a.open+b.open,joined:a.joined+b.joined}),{name:'Team gesamt',total:0,open:0,joined:0});
+  $('recruiter-stats').innerHTML=listLoaded?[team,...recruiters].map(a=>'<tr><td class="recruiter-name">'+esc(a.name)+'</td><td>'+fmt(a.total)+'</td><td>'+fmt(a.open)+'</td><td>'+fmt(a.joined)+'</td><td>'+ (a.total?fmt(a.joined/a.total*100,1)+' %':'–')+'</td></tr>').join(''):'<tr><td colspan="5" class="note">Liste nicht geladen.</td></tr>';
+}
+let historyRequest=0;
+function historyChange(e){
+  if(e.operation==='INSERT')return 'Zur Liste · '+(e.new_status||'Neu')+(e.new_contacted_by?' · angeschrieben von '+e.new_contacted_by:'');
+  if(e.operation==='DELETE')return 'Entfernt';
+  const parts=[];
+  if(e.old_status!==e.new_status)parts.push((e.old_status||'–')+' → '+(e.new_status||'–'));
+  if(e.old_contacted_by!==e.new_contacted_by)parts.push(e.new_contacted_by?'Angeschrieben von '+e.new_contacted_by:'Kontaktzuordnung entfernt');
+  if(e.old_reserved_by!==e.new_reserved_by)parts.push(e.new_reserved_by?'Reserviert für '+e.new_reserved_by:'Reservierung freigegeben');
+  return parts.join(' · ')||'Geändert';
+}
+async function loadHistory(){
+  const req=++historyRequest;$('history-all').hidden=!historyFilter;
+  if(!SHARED||!workflowReady){$('history-rows').innerHTML='';$('history-status').textContent='Gemeinsamer Verlauf noch nicht verfügbar.';return}
+  $('history-status').textContent='Verlauf wird geladen …';$('history-rows').innerHTML='';
+  try{
+    const rows=await workflowRequest('candidate_history?select=*&order=event_id.desc&limit=100'+(historyFilter?'&candidate_id=eq.'+encodeURIComponent(historyFilter.id):''));
+    if(req!==historyRequest)return;
+    if(!Array.isArray(rows))throw new Error('Verlauf nicht verfügbar.');
+    $('history-status').textContent=(historyFilter?historyFilter.name+' · ':'')+(rows.length?'Letzte '+rows.length+' Ereignisse':'Noch keine Ereignisse seit Aktivierung der Erweiterung.');
+    $('history-rows').innerHTML=rows.map(e=>'<tr><td>'+esc(new Date(e.changed_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))+'</td><td class="recruiter-name">'+esc(e.candidate_name)+'</td><td class="recruiter-name">'+esc(e.actor||'–')+'</td><td>'+esc(historyChange(e))+'</td></tr>').join('');
+  }catch(e){if(req===historyRequest)$('history-status').textContent=e.message}
+}
+$('history-all').onclick=()=>{historyFilter=null;loadHistory()};
+$('overview-reload').onclick=async()=>{await syncList();renderOverview();loadHistory()};
+
 $('reload').onclick=async()=>{await syncList();renderList()};
-setInterval(()=>{if(SHARED&&$('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input'))syncList().then(renderList)},30000);
+setInterval(()=>{if(SHARED&&$('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))syncList().then(renderList);else if(SHARED&&$('overview').classList.contains('on'))syncList().then(()=>{renderOverview();loadHistory()})},30000);
 $('refresh').onclick=async()=>{
   if(!cands.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
   try{const fresh=await fetchByIds(cands.map(c=>c.id),listMsg);
     const keep=['status','note','contacted_by','contacted_at','added_by','added','de'];
     for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,recentView({...c,...p}),{clanAct:clanOf(p)},k)}
     persist();
-    if(SHARED)await sb('POST','?on_conflict=id',cands.map(toRow),'resolution=merge-duplicates,return=minimal');
+    if(SHARED){for(let i=0;i<cands.length;i+=6)await Promise.all(cands.slice(i,i+6).map(c=>sb('PATCH','?id=eq.'+encodeURIComponent(c.id),{stats:toRow(c).stats,updated_by:me()||null},'return=minimal')));await syncList();}
     listMsg('Stats aktualisiert.');renderList()}
   catch(e){listMsg(e.message)}
   b.disabled=false;b.textContent='Stats aktualisieren';
@@ -537,6 +645,7 @@ async function readRecruitmentCompatibility(){
   }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
 }
 function draftBtn(p,source){
+  const entry=cands.find(c=>String(c.id)===String(p.id));if(entry?.reserved_by&&!sameNick(entry.reserved_by,me()))return '';
   if(p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
   return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Privatchat öffnen und passenden Text einsetzen – kein Versand">In WoT öffnen</button>`;
 }
@@ -548,6 +657,7 @@ function draftUri(p,text){
 }
 function openDraft(p,text){
   try{
+    const entry=cands.find(c=>String(c.id)===String(p.id));if(entry?.reserved_by&&!sameNick(entry.reserved_by,me()))throw new Error('Dieser Kandidat ist für '+entry.reserved_by+' reserviert.');
     const uri=draftUri(p,text);
     candidateMsg('WoT-Chat wird geöffnet. Empfänger und Entwurf prüfen, anschließend selbst Enter drücken.');
     $('mst').textContent='WoT-Chat wird geöffnet. Bitte den Entwurf prüfen und selbst senden.';
@@ -674,7 +784,7 @@ function renderScout(){
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
-    if(c){c.status='Aussortiert';persist();await saveCand(c)}else await addCand(p,'Aussortiert');renderScout()});
+    if(c){if(c.reserved_by&&!sameNick(c.reserved_by,me())){candidateMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.',true);return}const old=c.status;c.status='Aussortiert';if(!await saveCand(c,['status']))c.status=old;persist()}else await addCand(p,'Aussortiert');renderScout()});
 }
 $('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};

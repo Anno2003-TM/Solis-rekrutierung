@@ -279,3 +279,24 @@ td.n .small { white-space: normal; }
 .scout-pending i { width: 30%; animation: scout-wait 2s ease-in-out infinite alternate; opacity: .8; }
 @keyframes scout-wait { from { transform: translateX(0); } to { transform: translateX(233%); } }
 @media (prefers-reduced-motion: reduce) { .scout-pending i { animation: none; } }
+
+/* Recruiter overview, reservation and comparable recent performance. */
+.dpg-trend { display:inline-flex; align-items:center; gap:3px; margin-left:6px; font-size:11px; font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; padding:2px 6px; border-radius:5px; background:var(--surface-2); vertical-align:middle; }
+.dpg-trend.up { color:var(--ok); background:color-mix(in srgb,var(--ok) 11%,var(--surface)); }
+.dpg-trend.down { color:var(--bad); background:color-mix(in srgb,var(--bad) 11%,var(--surface)); }
+.dpg-trend.flat { color:var(--mute); }
+.recruiter-actions { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+.reservation-label { display:block; font-size:11px; font-weight:700; color:var(--gold-text); }
+#ctable td:last-child .btn { margin:2px 0; }
+.workflow-warning { margin:0 0 12px; padding:10px 12px; background:var(--gold-soft); color:var(--gold-text); border:1px solid var(--line); border-radius:7px; }
+#personal-metrics { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.personal-metric { text-align:left; color:var(--ink); cursor:pointer; font:inherit; }
+.personal-metric:hover:not(:disabled) { border-color:var(--sun); }
+.history-heading { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; }
+.overview-table { min-width:580px; width:100%; margin-top:12px; }
+.overview-table td,.overview-table th { padding:10px 12px; text-align:left; }
+#overview .card { margin-bottom:16px; }
+#overview .scroll { overflow-x:auto; }
+#overview .recruiter-name { white-space:nowrap; }
+@media (max-width:1450px) { .header-inner { flex-wrap:wrap; gap:12px; padding-top:10px; } .header-actions { margin-left:auto; padding-bottom:0; } nav { order:3; flex-basis:100%; min-height:48px; overflow-x:auto; scrollbar-width:thin; } nav button { padding:8px 14px 11px; } }
+@media (max-width:720px) { #personal-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } #overview .overview-table { min-width:540px; } }
