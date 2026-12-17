@@ -219,6 +219,9 @@ const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}
 let crit=Object.assign({},DEF,load('crit',{}));
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
+/* Clan-Ränge */
+const ROLES={commander:'Kommandant',executive_officer:'Stellv. Kommandant',personnel_officer:'Personaloffizier',combat_officer:'Gefechtsoffizier',intelligence_officer:'Aufklärungsoffizier',quartermaster:'Quartiermeister',recruitment_officer:'Rekrutierungsoffizier',junior_officer:'Unteroffizier',private:'Soldat',recruit:'Rekrut',reservist:'Reservist'};
+const roleTxt=r=>r?esc(ROLES[r]||r.replace(/_/g,' ')):'';
 /* Sortieren */
 let sortS={k:'dpg',dir:-1},sortC={k:'added',dir:-1};
 const sval=(p,k)=>k==='dpg'?(p.rdpg??p.mdpg??0):k==='rdpg'?(p.rdpg??-1):k==='last'?(p.last||0):k==='name'?p.name.toLowerCase():k==='clan'?(p.clan?.tag||'~'+(p.prev?.tag||'')).toLowerCase():k==='status'?STATUS.indexOf(p.status):k==='contacted_by'?(p.contacted_by||'~').toLowerCase():(p[k]??-1);
@@ -408,7 +411,7 @@ function renderList(){
    <td><select data-st="${p.id}" aria-label="Status">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
    <td>${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
-   <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}</td>
+   <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}${p.role?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
@@ -519,7 +522,7 @@ function renderScout(){
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td>
-   <td>${p.clan?`[${esc(p.clan.tag)}] <span class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</span>`:`<span class="ok">clanlos</span> <span class="small note">vorher [${esc(p.prev?.tag||'?')}]</span>`}</td>
+   <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
    <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}</td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});

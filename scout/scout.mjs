@@ -139,14 +139,14 @@ async function main() {
 
   // 3. Clan-Infos, deutsche Clans finden
   phase('Clan-Infos');
-  const infos = (await pool(chunks(clanIds, 100), 4, async ids => Object.values((await api('clans/info/', { clan_id: ids.join(','), fields: 'clan_id,tag,name,motto,description,members_count,members.account_id' })).data || {}))).flat().filter(Boolean);
+  const infos = (await pool(chunks(clanIds, 100), 4, async ids => Object.values((await api('clans/info/', { clan_id: ids.join(','), fields: 'clan_id,tag,name,motto,description,members_count,members.account_id,members.role' })).data || {}))).flat().filter(Boolean);
   const german = infos.filter(isGerman);
   console.log('Deutsche Clans:', german.length, 'Calls:', calls);
   if (full && !process.env.MAX_PAGES) { mkdirSync(new URL('../data/', import.meta.url), { recursive: true }); writeFileSync(GC, JSON.stringify({ at: today0, ids: german.map(c => c.clan_id) })); }
 
   // 4. Mitglieder: Aktivität + Grundstats
   phase('Mitglieder');
-  const memberOf = {}; german.forEach(c => (c.members || []).forEach(m => memberOf[m.account_id] = c.clan_id));
+  const memberOf = {}, roleOf = {}; german.forEach(c => (c.members || []).forEach(m => { memberOf[m.account_id] = c.clan_id; if (m.role) roleOf[m.account_id] = m.role; }));
   const acc = {};
   await pool(chunks(Object.keys(memberOf), 100), 4, async ids => Object.assign(acc, (await api('account/info/', { account_id: ids.join(','), fields: 'account_id,nickname,last_battle_time,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt' })).data || {}));
   const clans = {};
@@ -168,8 +168,8 @@ async function main() {
   const scannedAll = !process.env.MAX_PAGES;
   if (prevMem && scannedAll) {
     const prevInfo = prevMem._info || {};
-    for (const [cid, ids] of Object.entries(prevMem)) { if (cid === '_info') continue;
-      for (const id of ids) if (!memberOf[id] && !leavers[id]) leavers[id] = { from: prevInfo[cid] || { clan_id: +cid }, day: dayNo }; }
+    for (const [cid, ids] of Object.entries(prevMem)) { if (cid === '_info' || cid === '_roles') continue;
+      for (const id of ids) if (!memberOf[id] && !leavers[id]) leavers[id] = { from: prevInfo[cid] || { clan_id: +cid }, day: dayNo, role: (prevMem._roles || {})[id] || null }; }
   }
   // Clanverlauf der deutschen Clans (Wargaming-Clanportal) nach Austritten der letzten Wochen durchsuchen
   mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
@@ -192,7 +192,7 @@ async function main() {
       for (const ev of j.items || []) {
         if (ev.type !== 'leave_clan') continue;
         const d = Math.floor(Date.parse(ev.created_at + 'Z') / 864e5); if (!(dayNo - d <= C.leaverDays)) continue;
-        for (const id of ev.accounts_ids || []) if (!memberOf[id] && !leavers[id]) { leavers[id] = { from: info[cid], day: d }; histNew++; }
+        for (const id of ev.accounts_ids || []) if (!memberOf[id] && !leavers[id]) { leavers[id] = { from: info[cid], day: d, role: ev.additional_info?.[id]?.[0]?.last_role_name || null }; histNew++; }
       }
     } catch { fails++; }
   }
@@ -208,6 +208,7 @@ async function main() {
   const clanlessSet = new Set(clanless.map(String));
   console.log('Verlasser beobachtet:', Object.keys(leavers).length, 'davon clanlos:', clanless.length);
   if (scannedAll) {
+    curMem._roles = roleOf;
     curMem._info = Object.fromEntries(german.map(c => [c.clan_id, { clan_id: c.clan_id, tag: c.tag, name: c.name }]));
     mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
     writeFileSync(MEM, JSON.stringify(curMem)); writeFileSync(LEAV, JSON.stringify(leavers));
@@ -252,7 +253,7 @@ async function main() {
       rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
-      prev: lv ? lv.from : null, left_day: lv ? lv.day : null,
+      prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
       why: !cl ? 'clanlos' : cl.mini && !cl.inactive ? 'Mini-Clan' : cl.mini ? 'Mini-Clan' : 'Clan inaktiv' };
   })).filter(Boolean).sort((x, y) => (y.rdpg ?? y.mdpg) - (x.rdpg ?? x.mdpg));
   for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
