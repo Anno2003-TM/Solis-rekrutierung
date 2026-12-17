@@ -121,7 +121,7 @@
   <div><label for="mtext">Text (bearbeitbar, wird gespeichert)</label><textarea id="mtext"></textarea></div>
   <div><h3>Vorschau</h3><div class="msg" id="mprev"></div></div>
 </div>
-<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" aria-live="polite" class="note"></span></div>
+<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn" id="mopen-wot" hidden style="display:none" title="Öffnet den ungesendeten Entwurf im WoT-Privatchat">In WoT öffnen</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" aria-live="polite" class="note"></span></div>
 </div>
 </section>
 
@@ -136,6 +136,7 @@
 <p class="note">Dein Name wird beim Hinzufügen und beim Anschreiben zugeordnet. Dein Profil und Clan-Passwort bleiben in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
+<div class="card"><h3>WoT-Chat-Anbindung <span class="note">· Testversion</span></h3><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="chat-bridge" type="checkbox" style="width:auto;margin:0"> Chatentwürfe direkt in WoT öffnen</label><p class="note" id="chat-bridge-note">Benötigt den lokal installierten SOLX-Chatentwurf-Mod (WoT 2.4.2.2). Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Nur in diesem Browser aktiviert. Die Standardvorlage für clanlose Spieler wird bei aktivierter Anbindung auf das WoT-Chatlimit gekürzt; eigene Vorlagen bleiben unverändert.</p></div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
 <p class="note">Das Tool liest die öffentlichen Spielerdaten über die offizielle Wargaming-API. Dafür braucht es eine kostenlose Application-ID: auf <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> mit deinem WG-Konto anmelden, „Add application“, Typ <b>Mobile / Standalone</b>, Namen vergeben, die ID hier eintragen.</p>
@@ -192,11 +193,13 @@ Schau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst
 'Nachhacken':`Hey, nochmal kurz wegen SOLX. Das Angebot steht noch: komm einfach mal in den Discord und fahr ne Runde mit, ganz unverbindlich: https://discord.gg/BCSJ73JzH
 Wenn nicht auch kein Ding 🙂`
 };
+const DRAFT_CLANLESS="Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?\nBei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und Zugfahren. Es gibt regelmäßig Reserven und im Discord findest du Leute zum Fahren.\nKein Zwang, keine Mindestzahl an Gefechten – wir sind deutschsprachig und wollen Spaß an guten Runden haben.\nSchau unverbindlich rein und fahr ein paar Gefechte mit: https://discord.gg/BCSJ73JzH";
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const load=(k,d)=>{try{const v=localStorage.getItem('solx.'+k);return v?JSON.parse(v):d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}};
+let chatBridge=load('chatBridge',false)===true;
 let crit=Object.assign({},DEF,load('crit',{}));
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
@@ -348,7 +351,7 @@ function renderResults(){
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
       <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
-      <div class="candidate-actions">${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-add="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}</div></div>
+      <div class="candidate-actions">${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-add="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}${draftBtn(p,"results")}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
        <div><div class="note">Gefechte auf Meta-T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate dort ${fmt(p.mwr,1)} % · alle T10: ${fmt(p.t10dpg)} DPG</div></div>
@@ -446,7 +449,7 @@ function renderList(){
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td><b>${esc(p.name)}</b>${cpBtns(p)} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
+   <td><b>${esc(p.name)}</b>${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
    <td>${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
@@ -504,7 +507,34 @@ if(texts['Im Clan']==null&&texts['Spieler in anderem Clan']!=null)texts['Im Clan
 if(texts['Nachhacken']==null&&texts['Nachfassen']!=null)texts['Nachhacken']=texts['Nachfassen'];
 save('texts',texts);
 const templateFor=p=>p?.clan?'Im Clan':'Clanlos';
-const textFor=(p,k)=>String(texts[k]??TPL[k]??'').replaceAll('{name}',p?.name||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
+const templateText=k=>texts[k]??(chatBridge&&k==='Clanlos'?DRAFT_CLANLESS:TPL[k])??'';
+const textFor=(p,k)=>String(templateText(k)).replaceAll('{name}',p?.name||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
+function draftBtn(p,source){
+  if(!chatBridge||p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
+  return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Privatchat öffnen und passenden Text einsetzen – kein Versand">In WoT öffnen</button>`;
+}
+function draftUri(p,text){
+  if(!p||!Number.isInteger(Number(p.id))||Number(p.id)<=0||Number(p.id)>2147483647||!(/^[A-Za-z0-9_-]{2,32}$/).test(String(p.name)))throw new Error('Bitte einen eindeutig bekannten WoT-Spieler auswählen.');
+  const draft=String(text??'').replace(/\s+/g,' ').trim();
+  if(!draft||draft.length>512||/[\x00-\x1f\x7f-\x9f]/.test(draft))throw new Error('Der Text muss 1 bis 512 Zeichen lang sein. Bitte unter Nachricht die Vorlage kürzen.');
+  return 'solx-draft://open?account='+encodeURIComponent(p.id)+'&name='+encodeURIComponent(p.name)+'&text='+encodeURIComponent(draft);
+}
+function openDraft(p,text){
+  if(!chatBridge)return;
+  try{
+    const uri=draftUri(p,text);
+    candidateMsg('WoT-Chat wird geöffnet. Empfänger und Entwurf prüfen, anschließend selbst Enter drücken.');
+    $('mst').textContent='WoT-Chat wird geöffnet. Bitte den Entwurf prüfen und selbst senden.';
+    window.location.href=uri;
+  }catch(e){candidateMsg(e.message,true);$('mst').textContent=e.message;}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted||!chatBridge)return;
+  const source=b.dataset.wotSource==='results'?last:b.dataset.wotSource==='list'?cands:(scout?.candidates||[]);
+  const p=source.find(x=>String(x.id)===b.dataset.wotDraft);
+  if(!p||!Object.prototype.hasOwnProperty.call(p,'clan')){candidateMsg('Clanzugehörigkeit nicht bekannt. Bitte Spieler neu prüfen.',true);return;}
+  openDraft(p,textFor(p,templateFor(p)));
+});
 function knownPlayers(){return [...last,...(scout?.candidates||[]),...cands]}
 function knownPlayer(n){return knownPlayers().find(p=>String(p.name).toLowerCase()===String(n).trim().toLowerCase())}
 function cpBtns(p){return `<button class="cp" data-cpn="${esc(p.name)}" title="Namen kopieren">Name kopieren</button>`}
@@ -518,7 +548,7 @@ let lastMessageTarget='';
 function renderMsg(){
   const names=[...new Set(knownPlayers().map(c=>c.name))];
   $('mlist').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
-  if(!$('mtext').dataset.k||$('mtext').dataset.k!==curTpl()){$('mtext').value=texts[curTpl()]??TPL[curTpl()];$('mtext').dataset.k=curTpl()}
+  if(!$('mtext').dataset.k||$('mtext').dataset.k!==curTpl()){$('mtext').value=templateText(curTpl());$('mtext').dataset.k=curTpl()}
   prev();
 }
 function prev(){
@@ -534,6 +564,20 @@ $('mtpl').onchange=renderMsg;$('mname').oninput=selectMessageTarget;
 $('mtext').oninput=()=>{texts[curTpl()]=$('mtext').value;save('texts',texts);prev()};
 $('mreset').onclick=()=>{delete texts[curTpl()];save('texts',texts);$('mtext').dataset.k='';renderMsg()};
 $('mcopy').onclick=()=>copy($('mprev').textContent,$('mst'));
+$('mopen-wot').hidden=!chatBridge;$('mopen-wot').style.display=chatBridge?'':'none';
+$('chat-bridge').checked=chatBridge;
+$('chat-bridge').onchange=()=>{
+  chatBridge=$('chat-bridge').checked;save('chatBridge',chatBridge);
+  $('mopen-wot').hidden=!chatBridge;$('mopen-wot').style.display=chatBridge?'':'none';
+  $('mtext').dataset.k='';renderMsg();
+  if(last.length)renderResults();renderScout();renderList();
+};
+$('mopen-wot').onclick=e=>{
+  if(!e.isTrusted)return;
+  const p=knownPlayer($('mname').value);
+  if(!p){$('mst').textContent='Bitte einen bekannten Spieler auswählen oder zuerst den Spieler prüfen.';return;}
+  openDraft(p,$('mprev').textContent);
+};
 
 
 /* Meta-Panzer */
@@ -608,7 +652,7 @@ function renderScout(){
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
-   <td><div class="candidate-actions">${known.has(p.id)?'':`<button class="btn alt" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
+   <td><div class="candidate-actions">${known.has(p.id)?'':`<button class="btn alt" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button>${draftBtn(p,"scout")}</div></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
