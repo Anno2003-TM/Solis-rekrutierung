@@ -321,7 +321,8 @@ const vb=p=>{const{verdict:[c,t]}=judge(p);return`<span class="v ${c}">${t}</spa
 const cls=(ok,soft)=>ok?'ok':soft?'warn':'bad';
 const tomato=p=>`https://tomato.gg/stats/EU/${encodeURIComponent(p.name)}=${p.id}`;
 const lastTxt=p=>{const d=days(p.last);return d==null?'–':d===0?'heute':d===1?'gestern':`vor ${d} Tagen`};
-const clanTxt=p=>{if(!p.clan)return'<span class="ok">clanlos</span>';const ca=clanOf(p);return`[${esc(p.clan.tag)}]`+(ca?` <span class="${ca.pct<crit.inact?'ok':'note'}">(${fmt(ca.active)}/${fmt(ca.count)} aktiv${ca.pct<crit.inact?', inaktiv':''})</span>`:'')};
+const clanNameLine=c=>c?.name?`<div class="note">${esc(c.name)}</div>`:'';
+const clanTxt=p=>{if(!p.clan)return'<span class="ok">clanlos</span>'+(p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]</div>${clanNameLine(p.prev)}`:'');const ca=clanOf(p);return`<b>[${esc(p.clan.tag)}]</b>${clanNameLine(p.clan.name?p.clan:ca)}`+(ca?`<div class="small ${ca.pct<crit.inact?'ok':'note'}">${fmt(ca.active)}/${fmt(ca.count)} aktiv${ca.pct<crit.inact?', inaktiv':''}</div>`:'')};
 const langTxt=p=>p.de?'<span class="ok">Deutsch bestätigt</span>':p.lang?`Spiel auf ${esc(p.lang.toUpperCase())}`:'Sprache im Gespräch klären';
 
 /* Prüfen */
@@ -348,7 +349,7 @@ function renderResults(){
     const{r}=judge(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
-      <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)} · ${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div>
+      <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
       <div class="candidate-actions">${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-add="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -553,7 +554,7 @@ function renderClans(){
   $('cres').innerHTML=[...clanRes].sort((a,b)=>a.pct-b.pct).map(c=>{
     const dead=c.pct<crit.inact;
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
-     <div><h3 style="font-size:26px">[${esc(c.tag)}] ${esc(c.name)} <span class="v ${dead?'ok':'bad'}">${dead?'inaktiv':'aktiv'}</span></h3>
+     <div><h3 style="font-size:26px">[${esc(c.tag)}] <span class="v ${dead?'ok':'bad'}">${dead?'inaktiv':'aktiv'}</span></h3>${clanNameLine(c)}
      <div class="note">${fmt(c.active)} von ${fmt(c.count)} Mitgliedern haben in den letzten ${fmt(crit.days)} Tagen gespielt · <a href="https://eu.wargaming.net/clans/wot/${c.id}/" target="_blank" rel="noopener">Clanseite</a></div>
      <div class="bar" style="max-width:420px"><i style="width:${c.pct}%"></i></div></div>
      <button class="btn${dead?'':' alt'}" data-cm="${c.id}">Mitglieder prüfen</button></div></div>`}).join('');
@@ -573,7 +574,7 @@ function renderScout(){
   const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>c.status==='Aussortiert').map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
-  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
+  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q)))),sortS);
   markSort('stable',sortS);
   $('scnt').textContent=ps.length?fmt(ps.length):'';
   $('metric-matching').textContent=scout.missing?'–':fmt(ps.length);
@@ -587,7 +588,7 @@ function renderScout(){
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
-   <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
+   <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
    <td><div class="candidate-actions">${known.has(p.id)?'':`<button class="btn alt" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button><button class="btn" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Als angeschrieben zur Kandidatenliste hinzufügen">Angeschrieben</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
