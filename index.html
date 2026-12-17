@@ -175,7 +175,7 @@ a{color:inherit}
 <div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Deutsch (in der Liste abhaken)</option><option value="">egal</option></select></div>
 </div>
 <div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst"></span></div>
-<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern, nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
+<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern (nur Panzer mit mindestens 20 Gefechten zählen), nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
 </div>
 <div class="card">
 <h2 style="font-size:28px">T10-Meta-Panzer</h2>
@@ -298,7 +298,7 @@ async function fetchByIds(aid,prog=status){
     let b=0,d=0,w=0,mb=0,md=0,mw=0;const top=[];
     for(const t of tanks){const tid=String(t.tank_id);if(!t10[tid]||!t.all.battles)continue;
       b+=t.all.battles;d+=t.all.damage_dealt;w+=t.all.wins;
-      if(meta.has(tid)){mb+=t.all.battles;md+=t.all.damage_dealt;mw+=t.all.wins;top.push({n:t10[tid],b:t.all.battles,dpg:t.all.damage_dealt/t.all.battles})}}
+      if(meta.has(tid)&&t.all.battles>=20){mb+=t.all.battles;md+=t.all.damage_dealt;mw+=t.all.wins;top.push({n:t10[tid],b:t.all.battles,dpg:t.all.damage_dealt/t.all.battles})}}
     top.sort((x,y)=>y.b-x.b);
     const s=a.statistics?.all||{},cl=clans?.[id]?.clan||null;
     out.push({id:+id,name:a.nickname,lang:a.client_language||'',battles:s.battles||0,wr:s.battles?s.wins/s.battles*100:null,dpg:s.battles?s.damage_dealt/s.battles:null,

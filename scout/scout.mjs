@@ -8,6 +8,7 @@ if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
 const API = 'https://api.worldoftanks.eu/wot/';
 const C = {
   minMetaDpg: 2300,      // Sammel-Grenze Meta-DPG (die Webseite filtert danach mit dem eigenen Wert)
+  minTankBattles: 20,    // ein Meta-Panzer zählt erst ab so vielen Gefechten (gegen Glücks-Schnitte)
   minMetaBattles: 30,    // Sammel-Grenze Gefechte auf Meta-T10
   minWr: 45,             // Vorfilter Siegrate gesamt (%)
   minBattles: 3000,      // Vorfilter Gefechte gesamt
@@ -233,7 +234,7 @@ async function main() {
     const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id] || [];
     let b = 0, d = 0, w = 0, tb = 0, td = 0; const top = [];
     for (const x of t) { const id = String(x.tank_id); if (!t10[id] || !x.all.battles) continue; tb += x.all.battles; td += x.all.damage_dealt;
-      if (meta.has(id)) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
+      if (meta.has(id) && x.all.battles >= C.minTankBattles) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
     const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today);
     h.push([today, b, d, w, a.statistics.all.battles]); hist[a.account_id] = h;
     const base = h.find(e => e[0] >= today - C.recentDays - 1);
