@@ -49,7 +49,7 @@ nav button[aria-selected="true"] { color: var(--gold-text); border-bottom-color:
 .header-actions { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; }
 .clan-link, .theme-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 35px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); padding: 7px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .clan-link:hover, .theme-toggle:hover { border-color: var(--sun); color: var(--gold-text); }
-.theme-toggle { min-width: 37px; font-size: 16px; }
+.theme-toggle { min-width: 54px; font-size: 12px; }
 main { max-width: 1680px; margin: auto; padding: 28px 28px 64px; }
 section { display: none; }
 section.on { display: block; }
@@ -137,11 +137,30 @@ td.n .small { white-space: normal; }
 #stable td:last-child { min-width: 108px; white-space: nowrap; }
 #stable td:last-child .btn { display: flex; min-height: 32px; width: 100%; padding: 6px 9px; }
 #stable td:last-child .cp { display: block; width: 100%; margin: 6px 0 0; text-align: center; }
-#ctable { min-width: 1320px; }
+#ctable { min-width: 1390px; }
 #ctable td:first-child { min-width: 210px; }
-#ctable td:nth-child(2) { min-width: 145px; }
+#ctable th:nth-child(2),#ctable td:nth-child(2) { min-width: 194px; width: 194px; }
 #ctable td:nth-child(9) { min-width: 175px; }
 #ctable td select,#ctable td input:not([type="checkbox"]) { min-height: 34px; padding: 6px 8px; font-size: 12px; margin: 0; }
+/* Keep the complete workflow status visible, including the native arrow. */
+#ctable .candidate-status { display: block; min-height: 41px; min-width: 164px; width: 100%; padding: 8px 22px 8px 10px; font-size: 14px; font-weight: 700; border: 1px solid var(--status-color); color: var(--status-color); background: color-mix(in srgb,var(--status-color) 12%,var(--surface)); border-radius: 7px; cursor: pointer; }
+#ctable .candidate-status option { color: var(--ink); background: var(--surface); font-weight: 500; }
+#ctable .status-0 { --status-color: #efc579; }
+#ctable .status-1 { --status-color: #90b9ef; }
+#ctable .status-2 { --status-color: #c8b0ed; }
+#ctable .status-3 { --status-color: #f0ad70; }
+#ctable .status-4 { --status-color: #8bd1a2; }
+#ctable .status-5 { --status-color: #f2938d; }
+#ctable .status-6 { --status-color: #d3b39b; }
+#ctable .status-7 { --status-color: #b6b9c1; }
+:root[data-theme="light"] #ctable .status-0 { --status-color: #805416; }
+:root[data-theme="light"] #ctable .status-1 { --status-color: #255a99; }
+:root[data-theme="light"] #ctable .status-2 { --status-color: #674390; }
+:root[data-theme="light"] #ctable .status-3 { --status-color: #934e1d; }
+:root[data-theme="light"] #ctable .status-4 { --status-color: #256f47; }
+:root[data-theme="light"] #ctable .status-5 { --status-color: #af3932; }
+:root[data-theme="light"] #ctable .status-6 { --status-color: #805d42; }
+:root[data-theme="light"] #ctable .status-7 { --status-color: #51555e; }
 #ctable td .btn { min-height: 33px; padding: 6px 9px; font-size: 12px; }
 #ctable td [data-del] { color: var(--mute); }
 #ctable td [data-del]:hover { color: var(--bad); border-color: var(--bad); }
@@ -228,10 +247,12 @@ td.n .small { white-space: normal; }
   .stack td:last-child { grid-column: 1/-1; display: flex; gap: 9px; align-items: center; }
   #stable td:last-child .btn,#stable td:last-child .cp { width: auto; margin: 0; flex: 1; min-height: 37px; }
   #ctable td:nth-child(9) { grid-column: 1/-1; }
+  #ctable td:nth-child(2) { grid-column: 1/-1; width: auto; }
+  #ctable .candidate-status { min-width: 0; width: 100%; font-size: 16px; min-height: 44px; }
   .stack td:empty { display: none; }
   #ctable td:nth-child(4) input { width: 23px !important; height: 23px !important; }
   .card-heading .row { gap: 7px; }
   input,textarea,select { font-size: 16px; }
 }
-@media (max-width: 390px) { .brand { gap: 7px; }.brand-emblem { width: 36px; height: 36px; }.brand h1 { font-size: 21px; }.header-inner { gap: 7px; }.header-actions { gap: 5px; }.clan-link,.theme-toggle { padding: 5px 7px; } }
+@media (max-width: 390px) { .brand { gap: 7px; }.brand-emblem { width: 36px; height: 36px; }.brand h1 { font-size: 21px; }.brand small { font-size: 9px; }.header-inner { gap: 7px; }.header-actions { gap: 5px; }.clan-link,.theme-toggle { padding: 5px 7px; } }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; transition: none !important; } }

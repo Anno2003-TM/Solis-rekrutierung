@@ -17,7 +17,7 @@
   <div class="header-inner">
     <div class="brand">
       <img class="brand-emblem" src="https://eu.wargaming.net/clans/media/clans/emblems/cl_536/500163536/emblem_195x195.png" alt="SOLX-Wappen" width="54" height="54" onerror="this.remove()">
-      <div><h1><span>[SOLX]</span> Solis</h1><small>Rekrutierung</small></div>
+      <div><h1><span>[SOLX]</span> Solis</h1><small>World of Tanks · Rekrutierung</small></div>
     </div>
     <nav role="tablist" aria-label="Rekrutierungsbereiche">
       <button role="tab" id="tab-scout" aria-controls="scout" data-t="scout" aria-selected="true">Vorschläge <span class="nav-count" id="scnt"></span></button>
@@ -29,7 +29,7 @@
     </nav>
     <div class="header-actions">
       <a class="clan-link" href="https://eu.wargaming.net/clans/wot/500163536/" target="_blank" rel="noopener" aria-label="SOLX Clanprofil öffnen">Clanprofil ↗</a>
-      <button class="theme-toggle" id="theme-toggle" type="button" title="Darstellung wechseln" aria-label="Helles Design aktivieren">☀</button>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Darstellung wechseln" aria-label="Helles Design aktivieren">Hell</button>
     </div>
   </div>
 </header>
@@ -222,7 +222,7 @@ document.querySelector('nav').addEventListener('keydown',e=>{
   tabs[n].focus();tab(tabs[n].dataset.t);
 });
 const themeButton=$('theme-toggle');
-function renderTheme(){const l=document.documentElement.dataset.theme==='light';themeButton.textContent=l?'☾':'☀';themeButton.ariaLabel=l?'Dunkles Design aktivieren':'Helles Design aktivieren';themeButton.title=themeButton.ariaLabel;}
+function renderTheme(){const l=document.documentElement.dataset.theme==='light';themeButton.textContent=l?'Dunkel':'Hell';themeButton.setAttribute('aria-label',l?'Dunkles Design aktivieren':'Helles Design aktivieren');themeButton.title=themeButton.getAttribute('aria-label');}
 themeButton.onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('solx.theme',t)}catch{}renderTheme()};renderTheme();
 
 /* API */
@@ -399,7 +399,7 @@ function renderList(){
   $('empty').style.display=cands.length?'none':'';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
-   <td><select data-st="${p.id}" aria-label="Status">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
+   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
    <td>${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}${p.role?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
