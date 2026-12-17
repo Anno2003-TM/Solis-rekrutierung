@@ -354,7 +354,9 @@ async function sb(method,q,body,prefer){
 function listMsg(t){$('lst').textContent=t}
 async function syncList(){
   if(!SHARED){persist();return}
-  try{const rows=await sb('GET','?select=*&order=added_at.desc');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
+  try{const base=CFG.sbUrl.replace(/\/$/,'');const k=await fetch(base+'/rest/v1/rpc/solx_key_ok',{method:'POST',headers:{apikey:CFG.sbKey,'Content-Type':'application/json','x-clan-key':$('ckey').value.trim()},body:'{}'}).then(r=>r.json()).catch(()=>null);
+    if(k===false){listMsg('Clan-Schlüssel falsch, bitte unter „Einstellungen“ prüfen.');return}
+    const rows=await sb('GET','?select=*&order=added_at.desc');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
   catch(e){listMsg(e.message)}
 }
 async function saveCand(c){
