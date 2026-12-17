@@ -56,6 +56,7 @@
       <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
     </div>
     <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
+    <p class="note bad" id="scout-sync-note" aria-live="polite" hidden></p>
     <p class="note" id="saction" aria-live="polite" hidden></p>
   </div>
   <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th class="scout-action-heading" aria-label="Aktionen">Aktionen</th></tr></thead><tbody></tbody></table></div>
@@ -245,7 +246,7 @@ function recentCell(p,showDate=false){
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
-function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory()});else loadHistory()}if(t==='msg')renderMsg()}
+function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout'){renderScout();syncScoutWorkflow(true)}if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory()});else loadHistory()}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 document.querySelector('nav').addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -397,14 +398,15 @@ const SHARED=!!(CFG.sbUrl&&CFG.sbKey);
 const me=()=>$('me').value.trim();
 let workflowReady=!SHARED, listLoaded=!SHARED, historyFilter=null;
 const sameNick=(a,b)=>!!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();
+const blockedInScout=(entry,actor)=>!!entry&&((!!entry.reserved_by&&!sameNick(entry.reserved_by,actor))||(!!entry.contacted_by&&!sameNick(entry.contacted_by,actor)));
 const STATS_SKIP=['reserved_by','reserved_at','status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
 function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SKIP.includes(k)&&k!=='id'&&k!=='name')stats[k]=v;
   return{id:c.id,name:c.name,status:c.status,note:c.note||'',contacted_by:c.contacted_by||null,contacted_at:c.contacted_at||null,added_by:c.added_by||null,updated_by:me()||null,stats}}
 function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at,reserved_by:r.reserved_by||null,reserved_at:r.reserved_at||null}}
-async function sb(method,q,body,prefer){
+async function sb(method,q,body,prefer,signal){
   const key=$('ckey').value.trim();
   if(!key)throw new Error('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');
-  const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
+  const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,cache:'no-store',signal,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
   if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Passwort falsch?':'Datenbank-Fehler '+r.status)}
   // PostgREST commonly responds to return=minimal with 201 or 204 and no body.
   // A successful HTTP response is sufficient here; never parse an empty body.
@@ -424,7 +426,7 @@ function candidateMsg(t,error=false){
 }
 async function workflowRequest(path,method='GET',body){
   const key=$('ckey').value.trim();if(!key)throw new Error('Clan-Passwort fehlt.');
-  const response=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/'+path,{method,cache:'no-store',headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key},body:body?JSON.stringify(body):undefined});
   if(!response.ok)throw new Error('Datenbankoperation nicht möglich. Bitte Liste neu laden oder Datenbank-Erweiterung prüfen.');
   const raw=await response.text();return raw.trim()?JSON.parse(raw):null;
 }
@@ -655,6 +657,24 @@ function draftUri(p,text){
   if(!draft||draft.length>512||/[\x00-\x1f\x7f-\x9f]/.test(draft))throw new Error('Der Text muss 1 bis 512 Zeichen lang sein. Bitte unter Nachricht die Vorlage kürzen.');
   return 'solx-draft://open?account='+encodeURIComponent(p.id)+'&name='+encodeURIComponent(p.name)+'&text='+encodeURIComponent(draft);
 }
+async function openScoutDraft(p,text){
+  if(!SHARED){openDraft(p,text);return}
+  if(!listLoaded||!workflowReady||!me()){candidateMsg('Die gemeinsame Kandidatenliste ist noch nicht bestätigt. Bitte Clan-Passwort und WoT-Namen prüfen.',true);syncScoutWorkflow(true);return}
+  // Recheck the single account before navigating to the external WoT protocol.
+  // Abort rather than open an unchecked/stale draft if the database is unavailable.
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2500);
+  try{
+    const rows=await sb('GET','?id=eq.'+encodeURIComponent(p.id)+'&select=id,status,reserved_by,contacted_by',null,undefined,controller.signal);
+    if(!Array.isArray(rows))throw new Error('Kandidatenstatus nicht bestätigt. Bitte erneut versuchen.');
+    const entry=rows[0];
+    if(blockedInScout(entry,me())||entry?.status==='Aussortiert'){
+      candidateMsg('Dieser Spieler ist inzwischen einem anderen Rekrutierer zugeordnet oder wurde aussortiert.',true);
+      syncScoutWorkflow(true);return;
+    }
+    if(!$('scout').classList.contains('on'))return;
+    openDraft(p,text);
+  }catch(e){candidateMsg('Kandidatenstatus konnte nicht geprüft werden. Bitte erneut versuchen.',true)}finally{clearTimeout(timeout)}
+}
 function openDraft(p,text){
   try{
     const entry=cands.find(c=>String(c.id)===String(p.id));if(entry?.reserved_by&&!sameNick(entry.reserved_by,me()))throw new Error('Dieser Kandidat ist für '+entry.reserved_by+' reserviert.');
@@ -669,6 +689,7 @@ document.addEventListener('click',e=>{
   const source=b.dataset.wotSource==='results'?last:b.dataset.wotSource==='list'?cands:(scout?.candidates||[]);
   const p=source.find(x=>String(x.id)===b.dataset.wotDraft);
   if(!p||!Object.prototype.hasOwnProperty.call(p,'clan')){candidateMsg('Clanzugehörigkeit nicht bekannt. Bitte Spieler neu prüfen.',true);return;}
+  if(b.dataset.wotSource==='scout'){if(b.disabled)return;b.disabled=true;openScoutDraft(p,textFor(p,templateFor(p))).finally(()=>{b.disabled=false});return}
   openDraft(p,textFor(p,templateFor(p)));
 });
 function knownPlayers(){return [...last,...(scout?.candidates||[]),...cands]}
@@ -758,11 +779,43 @@ function renderClans(){
 }
 
 /* Scout-Vorschläge */
-let scout=null;
+let scout=null, scoutEventCursor=null, scoutSyncBusy=false, scoutLastFull=0;
+const scoutFingerprint=rows=>JSON.stringify(rows.map(c=>[String(c.id),c.status,c.reserved_by||null,c.contacted_by||null]).sort((a,b)=>a[0].localeCompare(b[0])));
+async function syncScoutWorkflow(force=false){
+  if(!SHARED||!$('ckey').value.trim()||document.hidden||!$('scout').classList.contains('on')||scoutSyncBusy)return;
+  scoutSyncBusy=true;
+  const warning=$('scout-sync-note');
+  try{
+    if(!listLoaded||!workflowReady){
+      // Keep old-schema or invalid-key clients from issuing a failing request every three seconds.
+      if(!force&&Date.now()-scoutLastFull<30000)return;
+      scoutLastFull=Date.now();await syncList();if(!listLoaded||!workflowReady)throw new Error('Live-Abgleich nicht verfügbar.');renderScout();
+    }
+    const events=await workflowRequest('candidate_history?select=event_id&order=event_id.desc&limit=1');
+    if(!Array.isArray(events))throw new Error('Live-Abgleich nicht verfügbar.');
+    const marker=String(events[0]?.event_id??'0');
+    let changed=marker!==scoutEventCursor;
+    // Periodic lightweight reconciliation also catches out-of-order commits and manual DB changes.
+    if(force||Date.now()-scoutLastFull>=30000){
+      const states=await sb('GET','?select=id,status,reserved_by,contacted_by&order=id.asc');
+      if(!Array.isArray(states))throw new Error('Kandidatenstatus nicht verfügbar.');
+      changed=changed||scoutFingerprint(states)!==scoutFingerprint(cands);scoutLastFull=Date.now();
+    }
+    if(changed){
+      const before=scoutFingerprint(cands);await syncList();if(!listLoaded||!workflowReady)throw new Error('Live-Abgleich nicht verfügbar.');
+      if($('scout').classList.contains('on')&&before!==scoutFingerprint(cands))renderScout();
+    }
+    scoutEventCursor=marker;warning.hidden=true;
+  }catch(e){warning.textContent='Live-Abgleich derzeit nicht erreichbar. Vor dem Chatöffnen wird der Kandidatenstatus erneut geprüft.';warning.hidden=false}
+  finally{scoutSyncBusy=false}
+}
+setInterval(()=>syncScoutWorkflow(),3000);
+window.addEventListener('focus',()=>syncScoutWorkflow(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
 async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}recentScoutIndex=new Map((scout.candidates||[]).filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:scout.generated_at}]));renderScout();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
 function renderScout(){
   if(!scout)return;
-  const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>c.status==='Aussortiert').map(c=>c.id)),hide=$('shide').checked;
+  const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>c.status==='Aussortiert'||blockedInScout(c,me())).map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
   const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q)))),sortS);
@@ -895,7 +948,7 @@ fillCrit();
 for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults();renderScout()};
 $('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();$('setst').textContent='Zurückgesetzt.'};
 $('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
-$('ckey').value=load('ckey','');$('ckey').oninput=()=>save('ckey',$('ckey').value.trim());
+$('ckey').value=load('ckey','');$('ckey').oninput=()=>{save('ckey',$('ckey').value.trim());if(SHARED){listLoaded=false;workflowReady=false;scoutEventCursor=null}};
 if(!SHARED){$('ckeybox').style.display='none'}else{$('iocard').style.display='none'}
 if(CFG.appId)$('apicard').querySelector('.note').textContent='Die Application-ID ist schon eingebaut. Nur ausfüllen, wenn du eine eigene nutzen willst.';
 $('saveall').onclick=async()=>{
