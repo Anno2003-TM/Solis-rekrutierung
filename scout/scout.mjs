@@ -60,6 +60,7 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 
 // ---- tomato.gg (optional, mit API-Key) ----
 const TOMATO = process.env.TOMATO_API_KEY || '';
+const T0 = Date.now(), TOMATO_BUDGET_MIN = +process.env.TOMATO_BUDGET_MIN || 130; // danach ohne tomato fertig machen, damit nichts verloren geht
 let tomatoGap = 1500, tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoStreak = 0, tomatoUsed = 0, tomatoShown = false, tomatoOff = false;
 const tomatoErr = {};
 function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
@@ -68,6 +69,7 @@ function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
 }
 async function tomatoRecent(id) {
   if (!TOMATO || tomatoOff) return null;
+  if (Date.now() - T0 > TOMATO_BUDGET_MIN * 60000) { tomatoOff = true; console.warn(`tomato.gg: Zeitbudget (${TOMATO_BUDGET_MIN} Min.) aufgebraucht, Rest ohne tomato`); return null; }
   for (let tries = 0; tries < 3; tries++) {
     const wait = tomatoLast + tomatoGap - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
     try {
