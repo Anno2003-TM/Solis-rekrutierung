@@ -96,7 +96,7 @@
 <div class="row" style="margin-top:0">
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
-<div class="filter-area"><p class="note" id="lst" aria-live="polite"></p></div>
+<div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p></div>
 <div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Angeschrieben von</th><th>Deutsch</th><th data-s="dpg">Meta-DPG</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
@@ -438,11 +438,15 @@ async function addCand(p,status='Neu'){
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
 $('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
+$('candidate-query').oninput=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
 function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:p.status==='Aussortiert'?'–':`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
+function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))}
 function renderList(){
-  const f=$('flt').value,ps=sortRows(cands.filter(c=>f?c.status===f:c.status!=='Aussortiert'),sortC);markSort('ctable',sortC);
-  $('empty').style.display=cands.length?'none':'';
+  const f=$('flt').value,q=$('candidate-query').value.trim().toLowerCase(),ps=sortRows(cands.filter(c=>matchesCandidate(c,f,q)),sortC);markSort('ctable',sortC);
+  $('candidate-match-count').textContent=fmt(ps.length)+(ps.length===1?' Kandidat':' Kandidaten')+(q||f?' · gefiltert':'');
+  $('empty').style.display=ps.length?'none':'';
+  $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
