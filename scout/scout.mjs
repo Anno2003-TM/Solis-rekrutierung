@@ -1,7 +1,7 @@
 // SOLX Scout: durchsucht alle EU-Clans nach deutschsprachigen, inaktiven Clans
 // (oder Mini-Clans) und filtert deren aktive Mitglieder nach unseren Anforderungen.
 // Ergebnis: scout.json im Repo-Hauptordner, das die Webseite im Tab "Vorschläge" zeigt.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 
 const APP = process.env.WG_APP_ID;
 if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
@@ -16,6 +16,9 @@ const C = {
   inactivePct: 30,       // Clan gilt als inaktiv, wenn weniger als X % aktiv sind
   miniClan: 3,           // Clans mit höchstens X Mitgliedern gelten als Mini-Clan
   ownClan: 500163536,
+  recentDays: 30,        // Zeitraum für Recent-DPG
+  recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
+  recentMinBattles: 15,  // mindestens X Meta-Gefechte im Zeitraum
 };
 const META = ['Chieftain','60TP','Obj. 277','Obj. 279 (e)','Obj. 780','Progetto 65','S. Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01 K','Carro 45 t','Obj. 140','Leopard 1','BZ-75','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Obj. 268/4','T110E5','Kpz. 07 P(E)'];
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -97,21 +100,35 @@ async function main() {
   });
   console.log('Vorfilter:', pre.length, 'Calls:', calls);
 
-  // 6. Meta-T10-Stats
+  // 6. Meta-T10-Stats (+ Verlauf für Recent-DPG)
+  const HIST = new URL('../data/history.json', import.meta.url);
+  const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
+  const today = Math.floor(Date.now() / 864e5);
   const found = (await pool(pre, 4, async a => {
     const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id] || [];
     let b = 0, d = 0, w = 0, tb = 0, td = 0; const top = [];
     for (const x of t) { const id = String(x.tank_id); if (!t10[id] || !x.all.battles) continue; tb += x.all.battles; td += x.all.damage_dealt;
       if (meta.has(id)) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
-    if (b < C.minMetaBattles || d / b < C.minMetaDpg) return null;
+    const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today);
+    h.push([today, b, d, w]); hist[a.account_id] = h;
+    const base = h.find(e => e[0] >= today - C.recentDays - 1);
+    let rb = 0, rd = 0, rw = 0, rdays = 0;
+    if (base && today - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = today - base[0]; }
+    const hasRecent = rb >= C.recentMinBattles;
+    if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
-      t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2), top: top.slice(0, 4), last: a.last_battle_time,
+      t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
+      rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: { tag: cl.tag, name: cl.name, clan_id: cl.clan_id }, clanAct: { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) }, why: cl.inactive ? 'Clan inaktiv' : 'Mini-Clan' };
-  })).filter(Boolean).sort((x, y) => y.mdpg - x.mdpg);
+  })).filter(Boolean).sort((x, y) => (y.rdpg ?? y.mdpg) - (x.rdpg ?? x.mdpg));
+  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
+  mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
+  writeFileSync(HIST, JSON.stringify(hist));
+  const withRecent = found.filter(x => x.rdpg != null).length;
 
-  const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
+  const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min');
 }
