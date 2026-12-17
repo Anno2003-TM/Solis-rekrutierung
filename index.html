@@ -192,7 +192,7 @@ const CFG={
 /* ============================================== */
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse'];
-const DEF={dpg:2700,t10b:100,wr:52,days:14,noclan:'1',inact:30,lang:'de'};
+const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de'};
 const META_DEF=['Chieftain','60TP','Obj. 277','Obj. 279 (e)','Obj. 780','Progetto 65','S. Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01 K','Carro 45 t','Obj. 140','Leopard 1','BZ-75','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Obj. 268/4','T110E5','Kpz. 07 P(E)'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
@@ -499,7 +499,7 @@ function renderScout(){
   if(!scout)return;
   const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
-  const ps=scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&okClan(p)&&(!hide||!known.has(p.id)));
+  const ps=scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&okClan(p)&&(!hide||!known.has(p.id)));
   $('scnt').textContent=ps.length?`(${ps.length})`:'';
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
     `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${fmt(scout.scanned_clans)} Clans durchsucht · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(ps.length)} Spieler passen zu euren Einstellungen (${fmt(crit.dpg)} DPG, Clan unter ${fmt(crit.inact)} % aktiv).`;

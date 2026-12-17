@@ -8,8 +8,8 @@ if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
 const API = 'https://api.worldoftanks.eu/wot/';
 const C = {
   minMetaDpg: 2300,      // Sammel-Grenze Meta-DPG (die Webseite filtert danach mit dem eigenen Wert)
-  minMetaBattles: 100,   // Mindest-Gefechte auf Meta-T10
-  minWr: 50,             // Vorfilter Siegrate gesamt (%)
+  minMetaBattles: 30,    // Sammel-Grenze Gefechte auf Meta-T10
+  minWr: 45,             // Vorfilter Siegrate gesamt (%)
   minBattles: 3000,      // Vorfilter Gefechte gesamt
   minDpgAll: 1500,       // Vorfilter DPG gesamt
   activeDays: 14,        // aktiv = letztes Gefecht vor höchstens X Tagen
