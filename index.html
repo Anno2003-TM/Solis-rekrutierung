@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLX Rekrutierung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4ead8,#1c120a);--panel:light-dark(#fffaf0,#2a1b0f);--ink:light-dark(#2a1a0c,#f3e6cf);--mute:light-dark(#6e5a44,#c2ab8c);
+--line:light-dark(#e2cfae,#4a3220);--olive:#3a2410;--sun:#f5b945;--ok:light-dark(#1f7a3a,#5fd07d);--bad:light-dark(#b3261e,#ff7b70);--warn:light-dark(#8a6200,#ffcc4d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Saira Condensed",Impact,sans-serif;line-height:1.05;margin:0}
+header{background:linear-gradient(160deg,#4a2e12,#24150a);color:#f3e6cf;border-bottom:4px solid var(--sun);padding:28px 16px 0;position:relative;overflow:hidden}
+header .in{max-width:1240px;margin:auto;display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
+header h1{font-size:clamp(34px,5vw,52px)}
+header p{margin:6px 0 18px;color:#e0c9a6;max-width:60ch}
+.sunbg{position:absolute;right:-60px;top:-80px;width:340px;height:340px;opacity:.9}
+nav{max-width:1240px;margin:auto;display:flex;gap:4px;flex-wrap:wrap;position:relative}
+nav button{background:transparent;color:#ecd9b8;border:0;border-radius:10px 10px 0 0;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:20px 16px 60px}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+label{display:block;font-size:14px;color:var(--mute);font-weight:500}
+input,textarea,select{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
+textarea{min-height:110px;resize:vertical}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn{background:var(--sun);color:#2a1a0c;border:0;border-radius:10px;padding:11px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.note{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
+.v.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.v.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.v.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.big{font:700 34px "Saira Condensed",sans-serif}
+a{color:inherit}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#a8662a,var(--sun))}
+.msg{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:14px}
+#status{min-height:22px}
+.small{font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<svg class="sunbg" viewBox="0 0 200 200" aria-hidden="true" style="opacity:.25"><g fill="#f5b945"><circle cx="100" cy="100" r="44"/><g opacity=".55">
+<path d="M100 10l7 30h-14zM100 190l-7-30h14zM10 100l30-7v14zM190 100l-30 7v-14zM36 36l26 16-10 10zM164 164l-26-16 10-10zM36 164l16-26 10 10zM164 36l-16 26-10-10z"/></g></g></svg>
+<div class="in"><img src="https://eu.wargaming.net/clans/media/clans/emblems/cl_536/500163536/emblem_195x195.png" alt="SOLX-Wappen" width="96" height="96" style="margin-bottom:14px;filter:drop-shadow(0 4px 10px #0008)" onerror="this.remove()"><div><h1><span style="color:var(--sun)">[SOLX]</span> Solis · Rekrutierung</h1>
+<p>Spieler prüfen, mit euren Anforderungen vergleichen und Kandidaten bis zur Aufnahme verfolgen.</p></div></div>
+<nav role="tablist">
+<button role="tab" data-t="check" aria-selected="true">Spieler prüfen</button>
+<button role="tab" data-t="clans" aria-selected="false">Clans durchsuchen</button>
+<button role="tab" data-t="list" aria-selected="false">Kandidaten <span id="cnt"></span></button>
+<button role="tab" data-t="msg" aria-selected="false">Nachricht</button>
+<button role="tab" data-t="set" aria-selected="false">Einstellungen</button>
+</nav>
+</header>
+<main>
+
+<section id="check" class="on">
+<div class="card">
+<h2 style="font-size:28px">Spieler prüfen</h2>
+<p class="note">Einen oder bis zu 100 Spielernamen eingeben, getrennt durch Komma, Leerzeichen oder Zeilenumbruch. Ideal, um die Namen aus einem Gefechtsergebnis auf einmal durchzuchecken.</p>
+<label for="names">Spielernamen (EU)</label>
+<textarea id="names" placeholder="z. B. Spieler_1, Spieler_2"></textarea>
+<div class="row"><button class="btn" id="go">Prüfen</button>
+<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="onlyok" style="width:auto;margin:0"> nur passende zeigen</label>
+<span id="status" class="note"></span></div>
+</div>
+<div id="results"></div>
+</section>
+
+<section id="clans">
+<div class="card">
+<h2 style="font-size:28px">Clans durchsuchen</h2>
+<p class="note">Clan-Tags eingeben. Das Tool zeigt, wie viele Mitglieder in den letzten Tagen gespielt haben. Bei toten oder fast toten Clans kannst du die Mitglieder mit einem Klick gegen eure Anforderungen prüfen.</p>
+<label for="ctags">Clan-Tags (EU)</label>
+<input id="ctags" placeholder="z. B. ABC, XYZ">
+<div class="row"><button class="btn" id="cgo">Clans prüfen</button><span id="cstatus" class="note"></span></div>
+</div>
+<div id="cres"></div>
+</section>
+
+<section id="list">
+<div class="card">
+<div class="row" style="margin-top:0;justify-content:space-between">
+<h2 style="font-size:28px">Kandidaten</h2>
+<div class="row" style="margin-top:0">
+<select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
+<button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
+<p class="note" id="lst"></p>
+<div class="scroll"><table class="stack" id="ctable"><thead><tr><th>Spieler</th><th>Status</th><th>Angeschrieben von</th><th>Meta-DPG</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
+</div>
+<div class="card" id="iocard">
+<h3 style="font-size:22px">Sichern und teilen</h3>
+<p class="note">Die Liste liegt nur in diesem Browser. Mit „Kopieren“ bekommst du sie als Text, z. B. für andere Offiziere; „Einfügen“ übernimmt so einen Text wieder.</p>
+<textarea id="io" placeholder="Hier erscheint die Liste als Text oder hier einfügen"></textarea>
+<div class="row"><button class="btn alt" id="exp">Kopieren</button><button class="btn alt" id="imp">Einfügen</button><span id="iost" class="note"></span></div>
+</div>
+</section>
+
+<section id="msg">
+<div class="card">
+<h2 style="font-size:28px">Anschreiben</h2>
+<p class="note">Vorlage für die Ingame-DM oder Discord. {name} wird durch den Spielernamen ersetzt, {dpg} durch seinen T10-Schaden.</p>
+<div class="grid">
+<div><label for="mname">Spieler</label><input id="mname" list="mlist" placeholder="Name"><datalist id="mlist"></datalist></div>
+<div><label for="mtpl">Vorlage</label><select id="mtpl"></select></div>
+</div>
+<label for="mtext" style="margin-top:12px">Text (bearbeitbar, wird gespeichert)</label>
+<textarea id="mtext" style="min-height:180px"></textarea>
+<h3 style="font-size:18px;margin-top:14px">Vorschau</h3>
+<div class="msg" id="mprev"></div>
+<div class="row"><button class="btn" id="mcopy">Kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" class="note"></span></div>
+</div>
+</section>
+
+<section id="set">
+<div class="card">
+<h2 style="font-size:28px">Du</h2>
+<div class="grid">
+<div><label for="me">Dein Name (WoT-Name)</label><input id="me" autocomplete="nickname" placeholder="z. B. Anno_IsQuestionable"></div>
+<div id="ckeybox"><label for="ckey">Clan-Schlüssel (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
+</div>
+<p class="note">Dein Name steht in der Liste, wenn du jemanden hinzufügst oder anschreibst. Beides wird nur in diesem Browser gespeichert.</p>
+</div>
+<div class="card" id="apicard">
+<h2 style="font-size:28px">Wargaming-API</h2>
+<p class="note">Das Tool liest die öffentlichen Spielerdaten über die offizielle Wargaming-API. Dafür braucht es eine kostenlose Application-ID: auf <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> mit deinem WG-Konto anmelden, „Add application“, Typ <b>Mobile / Standalone</b>, Namen vergeben, die ID hier eintragen.</p>
+<label for="appid">Application-ID</label><input id="appid" autocomplete="off" placeholder="32 Zeichen">
+</div>
+<div class="card">
+<h2 style="font-size:28px">Eure Anforderungen</h2>
+<div class="grid">
+<div><label for="c_dpg">Mindest-DPG auf T10-Meta-Panzern</label><input id="c_dpg" type="number" step="50"></div>
+<div><label for="c_t10b">Mindest-Gefechte auf T10-Meta-Panzern</label><input id="c_t10b" type="number" step="10"></div>
+<div><label for="c_wr">Mindest-Siegrate gesamt (%)</label><input id="c_wr" type="number" step="0.5"></div>
+<div><label for="c_days">Max. Tage seit letztem Gefecht</label><input id="c_days" type="number"></div>
+<div><label for="c_noclan">Clanzugehörigkeit</label><select id="c_noclan"><option value="1">clanlos oder Clan inaktiv</option><option value="0">egal (nur anzeigen)</option></select></div>
+<div><label for="c_inact">Clan gilt als inaktiv unter (% aktive Mitglieder)</label><input id="c_inact" type="number" step="5"></div>
+<div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Spielclient auf Deutsch</option><option value="">egal (nur anzeigen)</option></select></div>
+</div>
+<div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst"></span></div>
+<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern, nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache erkennt das Tool an der Spielclient-Sprache; wer auf Englisch spielt, aber Deutsch spricht, landet als „Knapp“ und nicht als „Passt nicht“.</p>
+</div>
+<div class="card">
+<h2 style="font-size:28px">T10-Meta-Panzer</h2>
+<p class="note">Nur Gefechte auf diesen Panzern zählen für den Meta-DPG. Vorausgewählt ist ein Startvorschlag, passe ihn an eure Bollwerk- und Manöver-Aufstellung an.</p>
+<div class="row"><button class="btn alt" id="mload">Panzerliste laden</button><button class="btn alt" id="mdef">Vorschlag wiederherstellen</button><span class="note" id="metast"></span></div>
+<div id="metagrid" class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:4px 14px"></div>
+</div>
+</section>
+</main>
+
+<script>
+{
+/* ==== Konfiguration: hier einmal eintragen ==== */
+const CFG={
+  appId:'',   // Wargaming Application-ID (Mobile)
+  sbUrl:'',   // Supabase Project URL, z. B. https://xyz.supabase.co
+  sbKey:''    // Supabase anon/public key
+};
+/* ============================================== */
+const API='https://api.worldoftanks.eu/wot/';
+const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse'];
+const DEF={dpg:2700,t10b:100,wr:52,days:14,noclan:'1',inact:30,lang:'de'};
+const META_DEF=['Kpz 50 t','Chieftain','60TP','Obj. 277','Obj. 279','Obj. 780','Progetto 65','Super Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01','Carro 45','Obj. 140','Leopard 1','BZ-75','Concept 1B','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Elc EVEN 90','Obj. 268/4','T110E5'];
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const TPL={
+'Erstkontakt':`Hi {name}! 👋
+Ich bin Offizier bei [SOLX] Solis. Wir suchen aktive Spieler für Bollwerk, Vorstöße und Manöver, und dein Schaden auf den T10-Meta-Panzern ({dpg} DPG) passt richtig gut zu uns.
+
+Was wir bieten: Manöver mit eingespieltem Team, Booster aus dem Bollwerk, regelmäßig Leute zum Zugfahren und eine entspannte Truppe im Discord.
+Was wir uns wünschen: Discord mit Mikro und Lust aufs Clanleben. Real Life geht natürlich immer vor.
+
+Hast du Lust, mal reinzuschauen? Spielzeiten meist 15:00–23:30.`,
+'Kurz (Ingame-Chat)':`Hi {name}, [SOLX] sucht aktive T10-Spieler für Bollwerk & Manöver (deutsch, Discord). Mit {dpg} DPG würdest du gut passen. Interesse? Schreib mir gern!`,
+'Nachfassen':`Hi {name}, ich wollte mich nochmal melden wegen [SOLX]. Falls du noch Interesse hast, komm gern einfach mal auf unseren Discord und fahr ein paar Gefechte mit uns. Kein Stress, falls nicht!`
+};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const load=(k,d)=>{try{const v=localStorage.getItem('solx.'+k);return v?JSON.parse(v):d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}};
+let crit=Object.assign({},DEF,load('crit',{}));
+let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
+let last=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* Tabs */
+function tab(t){if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+/* API */
+async function api(path,params){
+  const id=$('appid').value.trim()||CFG.appId;
+  if(!id)throw new Error('Bitte zuerst unter „Einstellungen“ die Application-ID eintragen.');
+  const q=new URLSearchParams({application_id:id,...params});
+  for(let a=0;a<3;a++){
+    const r=await fetch(API+path+'?'+q);const j=await r.json();
+    if(j.status==='ok')return j;
+    if(j.error?.message==='REQUEST_LIMIT_EXCEEDED'){await sleep(600);continue}
+    throw new Error('API-Fehler: '+(j.error?.message||'unbekannt')+(j.error?.field?' ('+j.error.field+')':''));
+  }
+  throw new Error('API-Limit erreicht, bitte kurz warten.');
+}
+async function t10Ids(){
+  const c=load('t10',null);
+  if(c&&Date.now()-c.at<7*864e5)return c.v;
+  const v={};let p=1,tot=1;
+  do{const j=await api('encyclopedia/vehicles/',{tier:10,fields:'short_name,name',page_no:p,limit:100});
+    for(const[k,x]of Object.entries(j.data||{}))v[k]=x.short_name||x.name;tot=j.meta?.page_total||1;p++}while(p<=tot);
+  save('t10',{at:Date.now(),v});return v;
+}
+function metaDefault(t10){const want=META_DEF.map(norm);return Object.keys(t10).filter(id=>{const n=norm(t10[id]);return want.some(w=>n===w||n.startsWith(w))})}
+async function metaSet(){const t10=await t10Ids();const s=load('meta',null);return{t10,meta:new Set((s||metaDefault(t10)).map(String))}}
+async function resolveNames(names){
+  const ids={};
+  for(let i=0;i<names.length;i+=100){
+    const j=await api('account/list/',{search:names.slice(i,i+100).join(','),type:'exact'});
+    for(const a of j.data||[])ids[a.account_id]=a.nickname;
+  }
+  return Object.keys(ids);
+}
+async function fetchPlayers(names){return fetchByIds(await resolveNames(names))}
+async function accInfo(ids,fields){const out={};for(let i=0;i<ids.length;i+=100)Object.assign(out,(await api('account/info/',{account_id:ids.slice(i,i+100).join(','),fields})).data||{});return out}
+const clanCache=new Map();
+async function clanActivity(clanIds){
+  const need=clanIds.filter(id=>!clanCache.has(+id));
+  for(let i=0;i<need.length;i+=10){
+    const info=(await api('clans/info/',{clan_id:need.slice(i,i+10).join(','),fields:'clan_id,tag,name,members_count,members.account_id,is_clan_disbanded'})).data||{};
+    for(const c of Object.values(info)){
+      if(!c)continue;const mids=(c.members||[]).map(m=>m.account_id);
+      const lb=await accInfo(mids,'last_battle_time');
+      const act=mids.filter(m=>{const d=days(lb[m]?.last_battle_time);return d!=null&&d<=crit.days}).length;
+      clanCache.set(+c.clan_id,{id:+c.clan_id,tag:c.tag,name:c.name,count:mids.length,active:act,pct:mids.length?act/mids.length*100:0,members:mids,disb:c.is_clan_disbanded});
+      await sleep(100);
+    }
+  }
+  return clanIds.map(id=>clanCache.get(+id)).filter(Boolean);
+}
+async function fetchByIds(aid,prog=status){
+  aid=aid.map(String);if(!aid.length)return[];
+  const{t10,meta}=await metaSet();
+  const info=await accInfo(aid,'nickname,client_language,last_battle_time,created_at,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt');
+  let clans={};for(let i=0;i<aid.length;i+=100){try{Object.assign(clans,(await api('clans/accountinfo/',{account_id:aid.slice(i,i+100).join(','),fields:'clan.tag,clan.name,clan.clan_id'})).data||{})}catch{}}
+  const cids=[...new Set(Object.values(clans).map(c=>c?.clan?.clan_id).filter(Boolean))];
+  if(cids.length){prog(`Prüfe Aktivität von ${cids.length} Clan(s) …`);try{await clanActivity(cids)}catch{}}
+  const out=[];
+  for(const id of aid){
+    const a=info[id];if(!a)continue;
+    prog(`Lade Panzerstatistik ${out.length+1}/${aid.length} …`);
+    let tanks=[];try{tanks=(await api('tanks/stats/',{account_id:id,fields:'tank_id,all.battles,all.damage_dealt,all.wins'})).data?.[id]||[]}catch{}
+    let b=0,d=0,w=0,mb=0,md=0,mw=0;const top=[];
+    for(const t of tanks){const tid=String(t.tank_id);if(!t10[tid]||!t.all.battles)continue;
+      b+=t.all.battles;d+=t.all.damage_dealt;w+=t.all.wins;
+      if(meta.has(tid)){mb+=t.all.battles;md+=t.all.damage_dealt;mw+=t.all.wins;top.push({n:t10[tid],b:t.all.battles,dpg:t.all.damage_dealt/t.all.battles})}}
+    top.sort((x,y)=>y.b-x.b);
+    const s=a.statistics?.all||{},cl=clans?.[id]?.clan||null;
+    out.push({id:+id,name:a.nickname,lang:a.client_language||'',battles:s.battles||0,wr:s.battles?s.wins/s.battles*100:null,dpg:s.battles?s.damage_dealt/s.battles:null,
+      t10b:b,t10dpg:b?d/b:null,mb,mdpg:mb?md/mb:null,mwr:mb?mw/mb*100:null,top:top.slice(0,4),last:a.last_battle_time,clan:cl,at:Date.now()});
+    await sleep(120);
+  }
+  return out;
+}
+
+/* Bewertung */
+function days(ts){return ts?Math.floor((Date.now()/1000-ts)/86400):null}
+function clanOf(p){return p.clan?clanCache.get(+p.clan.clan_id)||p.clanAct||null:null}
+function judge(p){
+  const c=crit,r=[],dpg=p.mdpg??null,mb=p.mb??p.t10b;
+  r.push({k:'Meta-DPG',ok:dpg!=null&&dpg>=c.dpg,soft:dpg!=null&&dpg>=c.dpg*.9});
+  r.push({k:'Meta-Gefechte',ok:mb>=c.t10b,soft:mb>=c.t10b/2});
+  r.push({k:'Siegrate',ok:p.wr!=null&&p.wr>=c.wr,soft:p.wr!=null&&p.wr>=c.wr-1.5});
+  const dd=days(p.last);r.push({k:'Aktiv',ok:dd!=null&&dd<=c.days});
+  if(c.lang)r.push({k:'Deutsch',ok:p.lang===c.lang,soft:true});
+  if(c.noclan==='1'){const ca=clanOf(p);r.push({k:!p.clan?'Clanlos':'Clan inaktiv',ok:!p.clan||(ca&&ca.pct<c.inact),soft:false})}
+  const fails=r.filter(x=>!x.ok),hard=fails.filter(x=>!x.soft);
+  const verdict=!fails.length?['ok','Passt']:!hard.length?['warn','Knapp']:['bad','Passt nicht'];
+  return{r,verdict};
+}
+const vb=p=>{const{verdict:[c,t]}=judge(p);return`<span class="v ${c}">${t}</span>`};
+const cls=(ok,soft)=>ok?'ok':soft?'warn':'bad';
+const tomato=p=>`https://tomato.gg/stats/EU/${encodeURIComponent(p.name)}=${p.id}`;
+const lastTxt=p=>{const d=days(p.last);return d==null?'–':d===0?'heute':d===1?'gestern':`vor ${d} Tagen`};
+const clanTxt=p=>{if(!p.clan)return'<span class="ok">clanlos</span>';const ca=clanOf(p);return`[${esc(p.clan.tag)}]`+(ca?` <span class="${ca.pct<crit.inact?'ok':'note'}">(${fmt(ca.active)}/${fmt(ca.count)} aktiv${ca.pct<crit.inact?', inaktiv':''})</span>`:'')};
+const langTxt=p=>p.lang?`Spiel auf ${esc(p.lang.toUpperCase())}`:'Sprache unbekannt';
+
+/* Prüfen */
+function status(t){$('status').textContent=t}
+$('go').onclick=async()=>{
+  const names=[...new Set($('names').value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean))].slice(0,100);
+  if(!names.length){status('Bitte mindestens einen Namen eingeben.');return}
+  $('go').disabled=true;status('Suche Spieler …');
+  try{
+    last=await fetchPlayers(names);
+    const found=new Set(last.map(p=>p.name.toLowerCase()));
+    const miss=names.filter(n=>!found.has(n.toLowerCase()));
+    status(`${last.length} gefunden`+(miss.length?`, nicht gefunden: ${miss.join(', ')}`:''));
+    renderResults();
+  }catch(e){status(e.message)}
+  $('go').disabled=false;
+};
+$('onlyok').onchange=renderResults;
+function renderResults(){
+  let ps=[...last].sort((a,b)=>(b.mdpg||0)-(a.mdpg||0));
+  if($('onlyok').checked)ps=ps.filter(p=>judge(p).verdict[0]!=='bad');
+  if(!ps.length){$('results').innerHTML=last.length?'<p class="note">Keiner erfüllt die Anforderungen.</p>':'';return}
+  $('results').innerHTML=ps.map(p=>{
+    const{r}=judge(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
+    const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
+    return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
+      <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)} · ${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div>
+      <button class="btn${inList?' alt':''}" data-add="${p.id}" ${inList?'disabled':''}>${inList?'Auf der Liste':'Zur Liste'}</button></div>
+      <div class="grid" style="margin-top:14px">
+       <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+       <div><div class="note">Gefechte auf Meta-T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate dort ${fmt(p.mwr,1)} % · alle T10: ${fmt(p.t10dpg)} DPG</div></div>
+       <div><div class="note">Siegrate gesamt</div><div class="big ${cls(r[2].ok,r[2].soft)}">${fmt(p.wr,1)} %</div><div class="note">Ø DPG gesamt ${fmt(p.dpg)}</div></div>
+       <div><div class="note">Meistgespielte Meta-T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>
+      </div>
+      <div class="row">${r.map(x=>`<span class="v ${cls(x.ok,x.soft)}">${x.ok?'✓':'✗'} ${x.k}</span>`).join('')}</div></div>`}).join('');
+  $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);await addCand(p);renderResults()});
+}
+
+/* Kandidaten (gemeinsam über Supabase, sonst lokal) */
+const SHARED=!!(CFG.sbUrl&&CFG.sbKey);
+const me=()=>$('me').value.trim();
+const STATS_SKIP=['status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
+function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SKIP.includes(k)&&k!=='id'&&k!=='name')stats[k]=v;
+  return{id:c.id,name:c.name,status:c.status,note:c.note||'',contacted_by:c.contacted_by||null,contacted_at:c.contacted_at||null,added_by:c.added_by||null,updated_by:me()||null,stats}}
+function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at}}
+async function sb(method,q,body,prefer){
+  const key=$('ckey').value.trim();
+  if(!key)throw new Error('Bitte unter „Einstellungen“ den Clan-Schlüssel eintragen.');
+  const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,Authorization:'Bearer '+CFG.sbKey,'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Schlüssel falsch?':'Datenbank-Fehler '+r.status)}
+  return r.status===204?null:r.json();
+}
+function listMsg(t){$('lst').textContent=t}
+async function syncList(){
+  if(!SHARED){persist();return}
+  try{const rows=await sb('GET','?select=*&order=added_at.desc');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
+  catch(e){listMsg(e.message)}
+}
+async function saveCand(c){
+  c.updated_by=me();
+  if(!SHARED){persist();return}
+  try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.')}catch(e){listMsg(e.message)}
+}
+async function addCand(p){
+  if(cands.some(c=>c.id===p.id))return;
+  const c={...p,clanAct:clanOf(p),status:'Neu',note:'',added:Date.now(),added_by:me()};
+  cands.push(c);persist();await saveCand(c);
+}
+function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?`(${cands.length})`:''}
+$('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
+$('flt').onchange=renderList;
+const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
+function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
+function renderList(){
+  const f=$('flt').value,ps=cands.filter(c=>!f||c.status===f);
+  $('empty').style.display=cands.length?'none':'';
+  $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
+   <td><b>${esc(p.name)}</b> ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
+   <td><select data-st="${p.id}" aria-label="Status">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
+   <td>${contactTxt(p)}</td>
+   <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}</td>
+   <td><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
+   <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
+  const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
+  const contact=c=>{if(!me()){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}c.contacted_by=me();c.contacted_at=new Date().toISOString();return true};
+  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{const c=get(s.dataset.st);c.status=s.value;if(s.value==='Angeschrieben'&&!c.contacted_by)contact(c);saveCand(c);renderList()});
+  tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{const c=get(b.dataset.me);if(!contact(c))return;if(c.status==='Neu')c.status='Angeschrieben';saveCand(c);renderList()});
+  tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt))});
+  tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
+    const id=+b.dataset.del;cands=cands.filter(c=>c.id!==id);persist();renderList();if(SHARED){try{await sb('DELETE','?id=eq.'+id,null,'return=minimal')}catch(e){listMsg(e.message)}}}});
+}
+$('reload').onclick=async()=>{await syncList();renderList()};
+setInterval(()=>{if(SHARED&&$('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input'))syncList().then(renderList)},30000);
+$('refresh').onclick=async()=>{
+  if(!cands.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
+  try{const fresh=await fetchByIds(cands.map(c=>c.id),listMsg);
+    const keep=['status','note','contacted_by','contacted_at','added_by','added'];
+    for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,p,{clanAct:clanOf(p)},k)}
+    persist();
+    if(SHARED)await sb('POST','?on_conflict=id',cands.map(toRow),'resolution=merge-duplicates,return=minimal');
+    listMsg('Stats aktualisiert.');renderList()}
+  catch(e){listMsg(e.message)}
+  b.disabled=false;b.textContent='Stats aktualisieren';
+};
+async function copy(t,el){try{await navigator.clipboard.writeText(t);el.textContent='Kopiert.'}catch{el.textContent='Kopieren nicht erlaubt, bitte markieren und Strg+C.'}}
+$('exp').onclick=()=>{const t=JSON.stringify(cands);$('io').value=t;copy(t,$('iost'))};
+$('imp').onclick=async()=>{try{const arr=JSON.parse($('io').value);if(!Array.isArray(arr))throw 0;let n=0;for(const p of arr){if(p&&p.id&&p.name&&!cands.some(c=>c.id===p.id)){cands.push(p);n++;if(SHARED)await saveCand(p)}}persist();renderList();$('iost').textContent=`${n} Kandidaten übernommen.`}catch{$('iost').textContent='Der Text ist keine gültige Kandidatenliste.'}};
+
+/* Nachricht */
+let texts=load('texts',{});
+$('mtpl').innerHTML=Object.keys(TPL).map(k=>`<option>${esc(k)}</option>`).join('');
+const curTpl=()=>$('mtpl').value;
+function renderMsg(){
+  $('mlist').innerHTML=cands.map(c=>`<option value="${esc(c.name)}">`).join('');
+  if(!$('mtext').dataset.k||$('mtext').dataset.k!==curTpl()){$('mtext').value=texts[curTpl()]??TPL[curTpl()];$('mtext').dataset.k=curTpl()}
+  prev();
+}
+function prev(){const n=$('mname').value.trim(),p=[...cands,...last].find(c=>c.name.toLowerCase()===n.toLowerCase());
+  $('mprev').textContent=$('mtext').value.replaceAll('{name}',n||'Spieler').replaceAll('{dpg}',p?.mdpg?fmt(p.mdpg):'deinem')}
+$('mtpl').onchange=renderMsg;$('mname').oninput=prev;
+$('mtext').oninput=()=>{texts[curTpl()]=$('mtext').value;save('texts',texts);prev()};
+$('mreset').onclick=()=>{delete texts[curTpl()];save('texts',texts);$('mtext').dataset.k='';renderMsg()};
+$('mcopy').onclick=()=>copy($('mprev').textContent,$('mst'));
+
+
+/* Meta-Panzer */
+async function renderMeta(){
+  const b=$('mload');b.disabled=true;$('metast').textContent='Lade …';
+  try{const{t10,meta}=await metaSet();
+    const ids=Object.keys(t10).sort((x,y)=>t10[x].localeCompare(t10[y]));
+    $('metagrid').innerHTML=ids.map(id=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);min-height:32px"><input type="checkbox" data-m="${esc(id)}" style="width:auto;margin:0"${meta.has(id)?' checked':''}> ${esc(t10[id])}</label>`).join('');
+    const upd=()=>{const sel=[...$('metagrid').querySelectorAll('[data-m]:checked')].map(x=>x.dataset.m);save('meta',sel);$('metast').textContent=`${sel.length} von ${ids.length} T10-Panzern zählen als Meta.`};
+    $('metagrid').querySelectorAll('[data-m]').forEach(x=>x.onchange=upd);
+    $('metast').textContent=`${meta.size} von ${ids.length} T10-Panzern zählen als Meta.`;
+  }catch(e){$('metast').textContent=e.message}
+  b.disabled=false;
+}
+$('mload').onclick=renderMeta;
+$('mdef').onclick=()=>{try{localStorage.removeItem('solx.meta')}catch{}renderMeta()};
+
+/* Clans durchsuchen */
+let clanRes=[];
+$('cgo').onclick=async()=>{
+  const tags=[...new Set($('ctags').value.toUpperCase().split(/[\s,;\[\]]+/).filter(Boolean))].slice(0,20);
+  const st=t=>$('cstatus').textContent=t;
+  if(!tags.length){st('Bitte mindestens einen Clan-Tag eingeben.');return}
+  $('cgo').disabled=true;
+  try{
+    const ids=[];
+    for(const t of tags){st(`Suche [${t}] …`);const j=await api('clans/list/',{search:t,fields:'clan_id,tag',limit:20});const m=(j.data||[]).find(c=>c.tag.toUpperCase()===t);if(m)ids.push(m.clan_id)}
+    st('Prüfe Aktivität der Mitglieder …');
+    clanRes=await clanActivity(ids);
+    const found=new Set(clanRes.map(c=>c.tag.toUpperCase()));const miss=tags.filter(t=>!found.has(t));
+    st(`${clanRes.length} Clan(s) geprüft`+(miss.length?`, nicht gefunden: ${miss.join(', ')}`:''));
+    renderClans();
+  }catch(e){st(e.message)}
+  $('cgo').disabled=false;
+};
+function renderClans(){
+  $('cres').innerHTML=[...clanRes].sort((a,b)=>a.pct-b.pct).map(c=>{
+    const dead=c.pct<crit.inact;
+    return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
+     <div><h3 style="font-size:26px">[${esc(c.tag)}] ${esc(c.name)} <span class="v ${dead?'ok':'bad'}">${dead?'inaktiv':'aktiv'}</span></h3>
+     <div class="note">${fmt(c.active)} von ${fmt(c.count)} Mitgliedern haben in den letzten ${fmt(crit.days)} Tagen gespielt · <a href="https://eu.wargaming.net/clans/wot/${c.id}/" target="_blank" rel="noopener">Clanseite</a></div>
+     <div class="bar" style="max-width:420px"><i style="width:${c.pct}%"></i></div></div>
+     <button class="btn${dead?'':' alt'}" data-cm="${c.id}">Mitglieder prüfen</button></div></div>`}).join('');
+  $('cres').querySelectorAll('[data-cm]').forEach(b=>b.onclick=async()=>{
+    const c=clanCache.get(+b.dataset.cm);b.disabled=true;
+    try{tab('check');status(`Prüfe ${c.count} Mitglieder von [${c.tag}] …`);last=await fetchByIds(c.members);status(`${last.length} Mitglieder von [${c.tag}] geprüft.`);renderResults()}
+    catch(e){status(e.message)}
+    b.disabled=false;
+  });
+}
+
+/* Einstellungen */
+$('appid').value=load('appid','');
+$('appid').oninput=()=>save('appid',$('appid').value.trim());
+const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_noclan:'noclan',c_inact:'inact',c_lang:'lang'};
+function fillCrit(){for(const[i,k]of Object.entries(cf))$(i).value=crit[k]}
+fillCrit();
+for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults()};
+$('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();$('setst').textContent='Zurückgesetzt.'};
+$('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
+$('ckey').value=load('ckey','');$('ckey').oninput=()=>save('ckey',$('ckey').value.trim());
+if(!SHARED){$('ckeybox').style.display='none'}else{$('iocard').style.display='none'}
+if(CFG.appId)$('apicard').querySelector('.note').textContent='Die Application-ID ist schon eingebaut. Nur ausfüllen, wenn du eine eigene nutzen willst.';
+persist();
+if(SHARED&&$('ckey').value)syncList();
+if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
+}
+</script>
+</body>
+</html>
