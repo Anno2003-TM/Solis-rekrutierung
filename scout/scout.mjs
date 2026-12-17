@@ -28,7 +28,7 @@ const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0, lastStart = 0;
-const GAP = 130; // ms zwischen Anfragen (~7-8/s)
+const GAP = 160; // ms zwischen Anfragen (~7-8/s)
 async function api(path, params) {
   for (let a = 0; a < 6; a++) {
     const wait = lastStart + GAP - Date.now(); lastStart = Math.max(Date.now(), lastStart + GAP);
@@ -38,11 +38,13 @@ async function api(path, params) {
       const r = await fetch(API + path + '?' + new URLSearchParams({ application_id: APP, ...params }));
       const j = await r.json();
       if (j.status === 'ok') return j;
-      if (/REQUEST_LIMIT|SOURCE_NOT_AVAILABLE/.test(j.error?.message || '')) { await sleep(1000 * (a + 1)); continue; }
+      if (/REQUEST_LIMIT|SOURCE_NOT_AVAILABLE/.test(j.error?.message || '')) { limited++; await sleep(1500 * (a + 1)); continue; }
       throw new Error(path + ': ' + JSON.stringify(j.error));
-    } catch (e) { if (a === 5) throw e; await sleep(1500 * (a + 1)); }
+    } catch (e) { if (a === 5) { skipped++; console.warn('Übersprungen:', path, String(e).slice(0, 200)); return { data: {}, meta: {} }; } await sleep(1500 * (a + 1)); }
   }
+  skipped++; console.warn('Übersprungen (Limit):', path); return { data: {}, meta: {} };
 }
+let limited = 0, skipped = 0;
 async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
@@ -69,10 +71,11 @@ async function main() {
 
   // 2. Alle Clans auflisten
   const first = await api('clans/list/', { limit: 100, page_no: 1, fields: 'clan_id,members_count' });
+  if (!first.meta?.total) throw new Error('Clanliste nicht abrufbar');
   const pages = Math.ceil(first.meta.total / 100);
   const maxPages = +process.env.MAX_PAGES || pages;
   console.log('Clans gesamt:', first.meta.total, 'Seiten:', pages, 'scanne:', Math.min(pages, maxPages));
-  const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : (await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data);
+  const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : [].concat((await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data || []));
   const clanIds = lists.flat().filter(c => c && c.members_count > 0 && c.clan_id !== C.ownClan).map(c => c.clan_id);
   console.log('Clans mit Mitgliedern:', clanIds.length, 'Calls:', calls);
 
@@ -190,6 +193,6 @@ async function main() {
 
   const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
-  console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min');
+  console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
 main().catch(e => { console.error(e); process.exit(1); });
