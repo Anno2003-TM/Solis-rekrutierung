@@ -144,7 +144,7 @@ a{color:inherit}
 <textarea id="mtext" style="min-height:180px"></textarea>
 <h3 style="font-size:18px;margin-top:14px">Vorschau</h3>
 <div class="msg" id="mprev"></div>
-<div class="row"><button class="btn" id="mcopy">Kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" class="note"></span></div>
+<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" class="note"></span></div>
 </div>
 </section>
 
@@ -447,8 +447,7 @@ $('imp').onclick=async()=>{try{const arr=JSON.parse($('io').value);if(!Array.isA
 
 /* Nachricht */
 let texts=load('texts',{});
-function cpBtns(p){const k=(p.clan&&(p.clan.tag||p.clan.clan_id))?'Spieler in anderem Clan':'Clanlos';
-  return `<button class="cp" data-cpn="${esc(p.name)}" title="Namen kopieren">Name</button><button class="cp" data-cpt="${esc(k)}" data-cpn2="${esc(p.name)}" title="Vorlage „${esc(k)}“ kopieren">Text</button>`}
+function cpBtns(p){return `<button class="cp" data-cpn="${esc(p.name)}" title="Namen kopieren">Name kopieren</button>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cpn],[data-cpt]');if(!b)return;
   const t=b.dataset.cpt?(texts[b.dataset.cpt]??TPL[b.dataset.cpt]).replaceAll('{name}',b.dataset.cpn2||'').replaceAll('{dpg}',''):b.dataset.cpn;
   const old=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='✓ kopiert'}catch{b.textContent='geht nicht'}setTimeout(()=>b.textContent=old,1500)});
