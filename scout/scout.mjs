@@ -28,7 +28,7 @@ const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0, lastStart = 0;
-const GAP = 160; // ms zwischen Anfragen (~7-8/s)
+const GAP = 125; // ms zwischen Anfragen (~7-8/s)
 async function api(path, params) {
   for (let a = 0; a < 6; a++) {
     const wait = lastStart + GAP - Date.now(); lastStart = Math.max(Date.now(), lastStart + GAP);
@@ -116,21 +116,33 @@ async function main() {
   console.log('Meta-Panzer:', meta.size);
 
   // 2. Alle Clans auflisten
+  // Liste der deutschen Clans wird zwischengespeichert; alle Clans durchsuchen nur einmal pro Woche
+  const GC = new URL('../data/german-clans.json', import.meta.url);
+  const today0 = Math.floor(Date.now() / 864e5);
+  const gcache = existsSync(GC) ? JSON.parse(readFileSync(GC, 'utf8')) : null;
+  const full = !gcache || today0 - gcache.at >= 7 || !!process.env.FULL_SCAN || !!process.env.MAX_PAGES;
+  let clanIds;
   phase('Clanliste');
-  const first = await api('clans/list/', { limit: 100, page_no: 1, fields: 'clan_id,members_count' });
-  if (!first.meta?.total) throw new Error('Clanliste nicht abrufbar');
-  const pages = Math.ceil(first.meta.total / 100);
-  const maxPages = +process.env.MAX_PAGES || pages;
-  console.log('Clans gesamt:', first.meta.total, 'Seiten:', pages, 'scanne:', Math.min(pages, maxPages));
-  const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : [].concat((await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data || []));
-  const clanIds = lists.flat().filter(c => c && c.members_count > 0 && c.clan_id !== C.ownClan).map(c => c.clan_id);
-  console.log('Clans mit Mitgliedern:', clanIds.length, 'Calls:', calls);
+  if (full) {
+    const first = await api('clans/list/', { limit: 100, page_no: 1, fields: 'clan_id,members_count' });
+    if (!first.meta?.total) throw new Error('Clanliste nicht abrufbar');
+    const pages = Math.ceil(first.meta.total / 100);
+    const maxPages = +process.env.MAX_PAGES || pages;
+    console.log('Vollsuche · Clans gesamt:', first.meta.total, 'Seiten:', pages, 'scanne:', Math.min(pages, maxPages));
+    const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : [].concat((await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data || []));
+    clanIds = lists.flat().filter(c => c && c.members_count > 0 && c.clan_id !== C.ownClan).map(c => c.clan_id);
+  } else {
+    clanIds = gcache.ids;
+    console.log(`Schnellsuche: nur die ${clanIds.length} bekannten deutschen Clans (Vollsuche wieder in ${7 - (today0 - gcache.at)} Tagen)`);
+  }
+  console.log('Clans zu prüfen:', clanIds.length, 'Calls:', calls);
 
   // 3. Clan-Infos, deutsche Clans finden
   phase('Clan-Infos');
   const infos = (await pool(chunks(clanIds, 100), 4, async ids => Object.values((await api('clans/info/', { clan_id: ids.join(','), fields: 'clan_id,tag,name,motto,description,members_count,members.account_id' })).data || {}))).flat().filter(Boolean);
   const german = infos.filter(isGerman);
   console.log('Deutsche Clans:', german.length, 'Calls:', calls);
+  if (full && !process.env.MAX_PAGES) { mkdirSync(new URL('../data/', import.meta.url), { recursive: true }); writeFileSync(GC, JSON.stringify({ at: today0, ids: german.map(c => c.clan_id) })); }
 
   // 4. Mitglieder: Aktivität + Grundstats
   phase('Mitglieder');
@@ -248,7 +260,7 @@ async function main() {
   writeFileSync(HIST, JSON.stringify(hist));
   const withRecent = found.filter(x => x.rdpg != null).length;
 
-  const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
+  const out = { generated_at: new Date().toISOString(), full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
   console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail);
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
