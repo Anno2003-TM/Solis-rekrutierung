@@ -1,1 +1,1 @@
-{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-17T23:14:08.090Z","mode":"full","phase":"Clanliste","step":2,"steps":6,"done":1903,"total":2309,"phaseSeconds":239,"elapsedSeconds":240,"phaseEtaSeconds":51,"etaSeconds":null,"profiles":{}}
+{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-17T23:16:08.090Z","mode":"full","phase":"Clan-Infos","step":3,"steps":6,"done":148,"total":2309,"phaseSeconds":69,"elapsedSeconds":360,"phaseEtaSeconds":1008,"etaSeconds":null,"profiles":{}}
