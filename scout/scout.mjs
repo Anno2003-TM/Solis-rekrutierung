@@ -60,35 +60,47 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 
 // ---- tomato.gg (optional, mit API-Key) ----
 const TOMATO = process.env.TOMATO_API_KEY || '';
-let tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoShown = false;
+let tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoStreak = 0, tomatoUsed = 0, tomatoShown = false, tomatoOff = false;
+const tomatoErr = {};
 function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
-  if (d > 4) return '…'; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : [];
+  if (d > 6) return '…'; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : [];
   if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).slice(0, 40).map(k => [k, shape(v[k], d + 1)])); return typeof v;
 }
 async function tomatoRecent(id) {
-  if (!TOMATO || tomatoFail > 20) return null;
-  const wait = tomatoLast + 1100 - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
-  try {
-    const r = await fetch(`https://api.tomato.gg/api/player/recents/eu/${id}?days=30`, { headers: { 'x-api-key': TOMATO } });
-    if (r.status === 429) { await sleep(5000); tomatoFail++; return null; }
-    if (!r.ok) { tomatoFail++; if (tomatoFail <= 3) console.warn('tomato.gg', r.status); return null; }
-    const j = await r.json(); tomatoOk++;
-    if (!tomatoShown) { tomatoShown = true; console.log('tomato.gg Antwort-Struktur:', JSON.stringify(shape(j)).slice(0, 3000)); }
-    return j?.data?.days?.['30'] || null;
-  } catch (e) { tomatoFail++; return null; }
+  if (!TOMATO || tomatoOff) return null;
+  for (let tries = 0; tries < 3; tries++) {
+    const wait = tomatoLast + 1100 - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
+    try {
+      const r = await fetch(`https://api.tomato.gg/api/player/recents/eu/${id}?days=30`, { headers: { 'x-api-key': TOMATO } });
+      if (r.ok) {
+        const j = await r.json(); tomatoOk++; tomatoStreak = 0;
+        if (!tomatoShown) { tomatoShown = true; console.log('tomato.gg Antwort-Struktur:', JSON.stringify(shape(j)).slice(0, 4000)); }
+        return j?.data?.days?.['30'] || null;
+      }
+      const body = (await r.text().catch(() => '')).slice(0, 200).replace(/\s+/g, ' ');
+      tomatoErr[r.status] = (tomatoErr[r.status] || 0) + 1;
+      if (tomatoErr[r.status] <= 3) console.warn('tomato.gg', r.status, body);
+      if (r.status === 404) { tomatoFail++; return null; } // Spieler bei tomato unbekannt
+      // 403/429/5xx: meist Abfrage-Limit -> kurz warten und nochmal
+      tomatoStreak++;
+      if (tomatoStreak >= 40) { tomatoOff = true; console.warn('tomato.gg: zu viele Fehler am Stück, Rest ohne tomato'); return null; }
+      await sleep(tomatoStreak >= 10 ? 60000 : 5000 * (tries + 1));
+    } catch (e) { tomatoStreak++; await sleep(3000); }
+  }
+  tomatoFail++; return null;
 }
 // Sucht in der tomato-Antwort die Liste der Panzer und summiert die Meta-Panzer
 function tomatoMeta(rec, meta) {
   if (!rec) return null;
-  const lists = []; (function walk(v, d) { if (d > 4 || !v) return; if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object' && ('tank_id' in v[0] || 'id' in v[0] || 'tankId' in v[0])) lists.push(v); return; } if (typeof v === 'object') Object.values(v).forEach(x => walk(x, d + 1)); })(rec, 0);
+  const lists = []; (function walk(v, d) { if (d > 4 || !v) return; if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object' && ['tank_id','tankId','tankid','id','tank'].some(k => k in v[0])) lists.push(v); return; } if (typeof v === 'object') Object.values(v).forEach(x => walk(x, d + 1)); })(rec, 0);
   const tanks = lists.sort((a, b) => b.length - a.length)[0]; if (!tanks) return null;
   let b = 0, d = 0, w = 0;
   for (const t of tanks) {
-    const id = String(t.tank_id ?? t.tankId ?? t.id); if (!meta.has(id)) continue;
-    const bt = +(t.battles ?? t.total_battles ?? 0); if (!bt) continue;
+    const id = String(t.tank_id ?? t.tankId ?? t.tankid ?? t.id ?? (typeof t.tank === 'object' ? t.tank?.id ?? t.tank?.tank_id : t.tank)); if (!meta.has(id)) continue;
+    const bt = +(t.battles ?? t.total_battles ?? t.totalBattles ?? 0); if (!bt) continue;
     const dmg = t.damage ?? t.damage_dealt ?? t.totalDamage ?? (t.dpg != null ? t.dpg * bt : null) ?? (t.avgDamage != null ? t.avgDamage * bt : null);
     if (dmg == null) continue;
-    const wins = t.wins ?? (t.winrate != null ? (t.winrate > 1 ? t.winrate / 100 : t.winrate) * bt : 0);
+    const wins = t.wins ?? t.totalWins ?? (t.winrate != null ? (t.winrate > 1 ? t.winrate / 100 : t.winrate) * bt : 0);
     b += bt; d += +dmg; w += +wins;
   }
   return { b, d, w };
@@ -246,7 +258,7 @@ async function main() {
     if (TOMATO && b >= C.minMetaBattles && d / b >= C.minMetaDpg - 400) {
       const rec = await tomatoRecent(a.account_id);
       const tm = tomatoMeta(rec, meta);
-      if (tm && tm.b >= 1) { rb = tm.b; rd = tm.d; rw = tm.w; rdays = 30; src = 'tomato.gg'; }
+      if (tm && tm.b >= 1) { tomatoUsed++; rb = tm.b; rd = tm.d; rw = tm.w; rdays = 30; src = 'tomato.gg'; }
       const tb30 = rec && (typeof rec.battles === 'number' ? rec.battles : typeof rec.overall?.battles === 'number' ? rec.overall.battles : null);
       if (tb30 != null) { b30 = tb30; b30src = 'tomato.gg'; }
     }
@@ -269,7 +281,7 @@ async function main() {
 
   const out = { generated_at: new Date().toISOString(), full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
-  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail);
+  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed);
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }

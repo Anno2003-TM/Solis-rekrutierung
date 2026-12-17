@@ -536,31 +536,44 @@ loadScout();
 /* Live-Status des Scout-Laufs über die öffentliche GitHub-API */
 const GH='https://api.github.com/repos/Anno2003-TM/Solis-rekrutierung/actions/workflows/scout.yml/runs?per_page=10';
 let runWasActive=false;
+// GitHub erlaubt ohne Login nur 60 Abfragen pro Stunde je Internetanschluss -> selten abfragen, dazwischen lokal weiterrechnen
+let runInfo=load('runInfo',null),ghNext=0;
+function drawRun(note){
+  const box=$('srun'),act=runInfo&&runInfo.act;
+  if(!act){box.style.display='none';return}
+  const typ=runInfo.typ||45*60000;
+  const el=act.start&&act.status==='in_progress'?Date.now()-Date.parse(act.start):0;
+  const pct=Math.min(97,Math.round(el/typ*100)),min=Math.round(el/60000),left=Math.max(1,Math.round((typ-el)/60000));
+  box.style.display='';
+  box.innerHTML=(act.status==='in_progress'
+    ?`<b>Scout läuft gerade</b> · seit ${fmt(min)} Min. · ${el<typ?`noch ca. ${fmt(left)} Min. (geschätzt)`:'gleich fertig'}<div class="bar" style="height:12px;margin:8px 0"><i style="width:${pct}%"></i></div><a href="${esc(act.url)}" target="_blank" rel="noopener">Live-Log mit allen Schritten ansehen</a>`
+    :`<b>Scout wartet auf den Start</b> · <a href="${esc(act.url)}" target="_blank" rel="noopener">Status ansehen</a>`)
+    +(note?`<div class="muted" style="margin-top:4px">${note}</div>`:'');
+}
 async function runStatus(){
-  let next=300000;
+  if(document.visibilityState==='hidden'||Date.now()<ghNext){drawRun(runInfo&&runInfo.note);return}
   try{
-    const j=await fetch(GH).then(r=>r.json());const runs=j.workflow_runs||[];
-    const act=runs.find(r=>r.status==='in_progress'||r.status==='queued'||r.status==='waiting');
+    const r=await fetch(GH);
+    if(!r.ok){
+      const reset=+r.headers.get('x-ratelimit-reset')||0;
+      ghNext=reset?reset*1000+5000:Date.now()+600000;
+      runInfo={...(runInfo||{}),note:'GitHub-Status gerade nicht abrufbar (Abfrage-Limit), Anzeige ist geschätzt. <a href="https://github.com/Anno2003-TM/Solis-rekrutierung/actions" target="_blank" rel="noopener">Läufe auf GitHub ansehen</a>'};
+      drawRun(runInfo.note);return;
+    }
+    const j=await r.json(),runs=j.workflow_runs||[];
+    const a=runs.find(r=>r.status==='in_progress'||r.status==='queued'||r.status==='waiting');
     const done=runs.filter(r=>r.conclusion==='success'&&r.run_started_at);
     const typ=done.length?Math.max(...done.slice(0,3).map(r=>Date.parse(r.updated_at)-Date.parse(r.run_started_at))):45*60000;
-    const box=$('srun');
-    if(act){
-      next=60000;
-      const el=act.run_started_at&&act.status==='in_progress'?Date.now()-Date.parse(act.run_started_at):0;
-      const pct=Math.min(97,Math.round(el/typ*100)),min=Math.round(el/60000),left=Math.max(1,Math.round((typ-el)/60000));
-      box.style.display='';
-      box.innerHTML=act.status==='in_progress'
-        ?`<b>Scout läuft gerade</b> · seit ${fmt(min)} Min. · ${el<typ?`noch ca. ${fmt(left)} Min. (geschätzt)`:'gleich fertig'}<div class="bar" style="height:12px;margin:8px 0"><i style="width:${pct}%"></i></div><a href="${esc(act.html_url)}" target="_blank" rel="noopener">Live-Log mit allen Schritten ansehen</a>`
-        :`<b>Scout wartet auf den Start</b> · <a href="${esc(act.html_url)}" target="_blank" rel="noopener">Status ansehen</a>`;
-      runWasActive=true;
-    }else{
-      box.style.display='none';
-      if(runWasActive){runWasActive=false;setTimeout(loadScout,90000)} // Seite braucht kurz, bis das neue Ergebnis online ist
-    }
-  }catch{}
-  setTimeout(runStatus,next);
+    runInfo={typ,act:a?{status:a.status,start:a.run_started_at,url:a.html_url}:null,note:''};
+    save('runInfo',runInfo);
+    ghNext=Date.now()+(a?180000:600000);
+    if(a)runWasActive=true;
+    else if(runWasActive){runWasActive=false;setTimeout(loadScout,90000)} // Seite braucht kurz, bis das neue Ergebnis online ist
+    drawRun('');
+  }catch{ghNext=Date.now()+300000;drawRun(runInfo&&runInfo.note)}
 }
-runStatus();
+runStatus();setInterval(runStatus,30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')runStatus()});
 
 /* Einstellungen */
 $('appid').value=load('appid','');
