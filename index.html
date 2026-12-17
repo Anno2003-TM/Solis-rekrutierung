@@ -78,6 +78,7 @@ a{color:inherit}
 <h2 style="font-size:28px">Vorschläge vom Scout</h2>
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="shide" checked style="width:auto;margin:0"> schon gelistete ausblenden</label></div>
 <p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Gefiltert wird mit euren Werten aus den Einstellungen. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder rechnet ihn aus seinen täglichen Messungen selbst aus. Gibt es keinen Recent-Wert, zählt der Gesamtwert.</p>
+<div id="srun" class="card" style="display:none;background:var(--bg);margin:12px 0"></div>
 <p class="note" id="sinfo">Lade …</p>
 <div class="scroll"><table class="stack" id="stable"><thead><tr><th>Spieler</th><th>Meta-DPG recent</th><th>Meta-DPG gesamt</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -513,6 +514,34 @@ function renderScout(){
 }
 $('shide').onchange=renderScout;
 loadScout();
+/* Live-Status des Scout-Laufs über die öffentliche GitHub-API */
+const GH='https://api.github.com/repos/Anno2003-TM/Solis-rekrutierung/actions/workflows/scout.yml/runs?per_page=10';
+let runWasActive=false;
+async function runStatus(){
+  let next=300000;
+  try{
+    const j=await fetch(GH).then(r=>r.json());const runs=j.workflow_runs||[];
+    const act=runs.find(r=>r.status==='in_progress'||r.status==='queued'||r.status==='waiting');
+    const done=runs.filter(r=>r.conclusion==='success'&&r.run_started_at);
+    const typ=done.length?Math.max(...done.slice(0,3).map(r=>Date.parse(r.updated_at)-Date.parse(r.run_started_at))):45*60000;
+    const box=$('srun');
+    if(act){
+      next=60000;
+      const el=act.run_started_at&&act.status==='in_progress'?Date.now()-Date.parse(act.run_started_at):0;
+      const pct=Math.min(97,Math.round(el/typ*100)),min=Math.round(el/60000),left=Math.max(1,Math.round((typ-el)/60000));
+      box.style.display='';
+      box.innerHTML=act.status==='in_progress'
+        ?`<b>Scout läuft gerade</b> · seit ${fmt(min)} Min. · ${el<typ?`noch ca. ${fmt(left)} Min. (geschätzt)`:'gleich fertig'}<div class="bar" style="height:12px;margin:8px 0"><i style="width:${pct}%"></i></div><a href="${esc(act.html_url)}" target="_blank" rel="noopener">Live-Log mit allen Schritten ansehen</a>`
+        :`<b>Scout wartet auf den Start</b> · <a href="${esc(act.html_url)}" target="_blank" rel="noopener">Status ansehen</a>`;
+      runWasActive=true;
+    }else{
+      box.style.display='none';
+      if(runWasActive){runWasActive=false;setTimeout(loadScout,90000)} // Seite braucht kurz, bis das neue Ergebnis online ist
+    }
+  }catch{}
+  setTimeout(runStatus,next);
+}
+runStatus();
 
 /* Einstellungen */
 $('appid').value=load('appid','');

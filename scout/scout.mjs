@@ -45,7 +45,16 @@ async function api(path, params) {
   skipped++; console.warn('Übersprungen (Limit):', path); return { data: {}, meta: {} };
 }
 let limited = 0, skipped = 0;
-async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
+// Fortschritt im Log: höchstens alle 20 s eine Zeile je Schritt
+const STEPS = ['Meta-Panzer', 'Clanliste', 'Clan-Infos', 'Mitglieder', 'Clanverlauf', 'Spieler-Stats'];
+let progT = 0, phaseStart = Date.now(), curPhase = '';
+function phase(name) { curPhase = name; phaseStart = Date.now(); progT = 0; console.log(`\n▶ Schritt ${STEPS.indexOf(name) + 1}/${STEPS.length}: ${name}`); }
+function prog(done, total, force) {
+  if (!force && Date.now() - progT < 20000) return; progT = Date.now();
+  const pct = total ? done / total : 1, el = (Date.now() - phaseStart) / 1000, left = pct > 0.02 ? el / pct - el : null;
+  console.log(`  ${curPhase}: ${done.toLocaleString('de-DE')}/${total.toLocaleString('de-DE')} (${Math.round(pct * 100)} %)` + (left != null ? ` · noch ca. ${Math.max(1, Math.round(left / 60))} Min.` : ''));
+}
+async function pool(items, n, fn) { const out = []; let i = 0, done = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); prog(++done, items.length); } })); prog(done, items.length, true); return out; }
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
 // ---- tomato.gg (optional, mit API-Key) ----
@@ -100,12 +109,14 @@ const days = ts => ts ? (now - ts) / 86400 : 1e9;
 async function main() {
   const t0 = Date.now();
   // 1. Meta-Panzer
+  phase('Meta-Panzer');
   const t10 = {};
   for (let p = 1, tot = 1; p <= tot; p++) { const j = await api('encyclopedia/vehicles/', { tier: 10, fields: 'short_name', page_no: p, limit: 100 }); Object.entries(j.data).forEach(([k, v]) => t10[k] = v.short_name); tot = j.meta.page_total; }
   const want = META.map(norm); const meta = new Set(Object.keys(t10).filter(id => want.includes(norm(t10[id]))));
   console.log('Meta-Panzer:', meta.size);
 
   // 2. Alle Clans auflisten
+  phase('Clanliste');
   const first = await api('clans/list/', { limit: 100, page_no: 1, fields: 'clan_id,members_count' });
   if (!first.meta?.total) throw new Error('Clanliste nicht abrufbar');
   const pages = Math.ceil(first.meta.total / 100);
@@ -116,11 +127,13 @@ async function main() {
   console.log('Clans mit Mitgliedern:', clanIds.length, 'Calls:', calls);
 
   // 3. Clan-Infos, deutsche Clans finden
+  phase('Clan-Infos');
   const infos = (await pool(chunks(clanIds, 100), 4, async ids => Object.values((await api('clans/info/', { clan_id: ids.join(','), fields: 'clan_id,tag,name,motto,description,members_count,members.account_id' })).data || {}))).flat().filter(Boolean);
   const german = infos.filter(isGerman);
   console.log('Deutsche Clans:', german.length, 'Calls:', calls);
 
   // 4. Mitglieder: Aktivität + Grundstats
+  phase('Mitglieder');
   const memberOf = {}; german.forEach(c => (c.members || []).forEach(m => memberOf[m.account_id] = c.clan_id));
   const acc = {};
   await pool(chunks(Object.keys(memberOf), 100), 4, async ids => Object.assign(acc, (await api('account/info/', { account_id: ids.join(','), fields: 'account_id,nickname,last_battle_time,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt' })).data || {}));
@@ -154,8 +167,10 @@ async function main() {
   if (cursor >= order.length) cursor = 0;
   const batch = order.slice(cursor, cursor + C.histClansPerRun);
   const info = Object.fromEntries(german.map(c => [c.clan_id, { clan_id: c.clan_id, tag: c.tag, name: c.name }]));
-  let fails = 0, histOk = 0, histNew = 0;
+  let fails = 0, histOk = 0, histNew = 0, hi = 0;
+  phase('Clanverlauf');
   for (const cid of batch) {
+    prog(hi++, batch.length);
     if (fails >= 5) { console.log('Clanverlauf: zu viele Fehler, breche ab'); break; }
     await sleep(C.histGapMs);
     try {
@@ -196,6 +211,7 @@ async function main() {
   });
   console.log('Vorfilter:', pre.length, 'Calls:', calls);
 
+  phase('Spieler-Stats');
   // 6. Meta-T10-Stats (+ Verlauf für Recent-DPG)
   const HIST = new URL('../data/history.json', import.meta.url);
   const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
@@ -235,6 +251,7 @@ async function main() {
   const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
   console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail);
+  if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
 main().catch(e => { console.error(e); process.exit(1); });
