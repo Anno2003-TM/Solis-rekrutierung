@@ -138,6 +138,7 @@ a{color:inherit}
 <div id="ckeybox"><label for="ckey">Clan-Schlüssel (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
 </div>
 <p class="note">Dein Name steht in der Liste, wenn du jemanden hinzufügst oder anschreibst. Beides wird nur in diesem Browser gespeichert.</p>
+<div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest"></span></div>
 </div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
@@ -164,6 +165,7 @@ a{color:inherit}
 <div class="row"><button class="btn alt" id="mload">Panzerliste laden</button><button class="btn alt" id="mdef">Vorschlag wiederherstellen</button><span class="note" id="metast"></span></div>
 <div id="metagrid" class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:4px 14px"></div>
 </div>
+<div class="row"><button class="btn" id="saveall2">Speichern</button></div>
 </section>
 </main>
 
@@ -489,6 +491,16 @@ $('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
 $('ckey').value=load('ckey','');$('ckey').oninput=()=>save('ckey',$('ckey').value.trim());
 if(!SHARED){$('ckeybox').style.display='none'}else{$('iocard').style.display='none'}
 if(CFG.appId)$('apicard').querySelector('.note').textContent='Die Application-ID ist schon eingebaut. Nur ausfüllen, wenn du eine eigene nutzen willst.';
+$('saveall').onclick=async()=>{
+  save('me',me());save('ckey',$('ckey').value.trim());save('appid',$('appid').value.trim());
+  for(const[i,k]of Object.entries(cf))crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);
+  const st=$('savest');
+  if(!me()){st.textContent='Bitte deinen Namen eintragen.';return}
+  if(SHARED){st.textContent='Prüfe Clan-Passwort …';await syncList();
+    if(/falsch|Zugriff|Fehler|Bitte/.test($('lst').textContent)){st.textContent=$('lst').textContent;return}}
+  st.textContent='Gespeichert ✓';setTimeout(()=>tab('check'),800);
+};
+$('saveall2').onclick=()=>{$('saveall').click();$('saveall').scrollIntoView({behavior:'smooth',block:'center'})};
 persist();
 if(SHARED&&$('ckey').value)syncList();
 if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
