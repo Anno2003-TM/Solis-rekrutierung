@@ -77,7 +77,7 @@ a{color:inherit}
 <div class="row" style="margin-top:0;justify-content:space-between">
 <h2 style="font-size:28px">Vorschläge vom Scout</h2>
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="shide" checked style="width:auto;margin:0"> schon gelistete ausblenden</label></div>
-<p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er nimmt deutschsprachige Clans, die inaktiv sind (unter 30 % aktive Mitglieder) oder nur bis zu 3 Mitglieder haben, und filtert deren aktive Spieler nach euren Anforderungen. Den Recent-DPG der letzten 30 Tage rechnet der Scout aus seinen täglichen Messungen selbst aus. Solange es für einen Spieler noch keinen Verlauf gibt, zählt der Gesamtwert.</p>
+<p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Gefiltert wird mit euren Werten aus den Einstellungen. Den Recent-DPG der letzten 30 Tage rechnet der Scout aus seinen täglichen Messungen selbst aus. Solange es für einen Spieler noch keinen Verlauf gibt, zählt der Gesamtwert.</p>
 <p class="note" id="sinfo">Lade …</p>
 <div class="scroll"><table class="stack" id="stable"><thead><tr><th>Spieler</th><th>Meta-DPG recent</th><th>Meta-DPG gesamt</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -498,17 +498,18 @@ async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(
 function renderScout(){
   if(!scout)return;
   const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
-  const ps=scout.candidates.filter(p=>!hide||!known.has(p.id));
+  const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
+  const ps=scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&okClan(p)&&(!hide||!known.has(p.id)));
   $('scnt').textContent=ps.length?`(${ps.length})`:'';
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${fmt(scout.scanned_clans)} Clans durchsucht · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(scout.candidates.length)} Spieler erfüllen eure Anforderungen.`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${fmt(scout.scanned_clans)} Clans durchsucht · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(ps.length)} Spieler passen zu euren Einstellungen (${fmt(crit.dpg)} DPG, Clan unter ${fmt(crit.inact)} % aktiv).`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td>
-   <td>[${esc(p.clan.tag)}] <span class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</span></td>
+   <td>${p.clan?`[${esc(p.clan.tag)}] <span class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</span>`:`<span class="ok">clanlos</span> <span class="small note">vorher [${esc(p.prev?.tag||'?')}]</span>`}</td>
    <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}</td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
-    if(!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
+    if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
 }
 $('shide').onchange=renderScout;
 loadScout();
@@ -519,7 +520,7 @@ $('appid').oninput=()=>save('appid',$('appid').value.trim());
 const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_noclan:'noclan',c_inact:'inact',c_lang:'lang'};
 function fillCrit(){for(const[i,k]of Object.entries(cf))$(i).value=crit[k]}
 fillCrit();
-for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults()};
+for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults();renderScout()};
 $('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();$('setst').textContent='Zurückgesetzt.'};
 $('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
 $('ckey').value=load('ckey','');$('ckey').oninput=()=>save('ckey',$('ckey').value.trim());

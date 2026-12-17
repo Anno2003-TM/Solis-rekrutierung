@@ -7,13 +7,14 @@ const APP = process.env.WG_APP_ID;
 if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
 const API = 'https://api.worldoftanks.eu/wot/';
 const C = {
-  minMetaDpg: 2700,      // Ziel-DPG auf Meta-T10
+  minMetaDpg: 2300,      // Sammel-Grenze Meta-DPG (die Webseite filtert danach mit dem eigenen Wert)
   minMetaBattles: 100,   // Mindest-Gefechte auf Meta-T10
   minWr: 50,             // Vorfilter Siegrate gesamt (%)
   minBattles: 3000,      // Vorfilter Gefechte gesamt
   minDpgAll: 1500,       // Vorfilter DPG gesamt
   activeDays: 14,        // aktiv = letztes Gefecht vor höchstens X Tagen
-  inactivePct: 30,       // Clan gilt als inaktiv, wenn weniger als X % aktiv sind
+  inactivePct: 70,       // Sammel-Grenze: Clans unter X % Aktivität (die Webseite filtert genauer)
+  leaverDays: 30,        // Clan-Verlasser so viele Tage weiter beobachten
   miniClan: 3,           // Clans mit höchstens X Mitgliedern gelten als Mini-Clan
   ownClan: 500163536,
   recentDays: 30,        // Zeitraum für Recent-DPG
@@ -92,9 +93,38 @@ async function main() {
   const targets = Object.values(clans).filter(c => c.inactive || c.mini);
   console.log('Inaktive deutsche Clans:', targets.filter(c => c.inactive).length, 'Mini-Clans:', targets.filter(c => c.mini && !c.inactive).length);
 
+  // 4b. Clan-Verlasser: wer gestern in einem deutschen Clan war und heute nicht mehr
+  const dayNo = Math.floor(Date.now() / 864e5);
+  const MEM = new URL('../data/members.json', import.meta.url), LEAV = new URL('../data/leavers.json', import.meta.url);
+  const prevMem = existsSync(MEM) ? JSON.parse(readFileSync(MEM, 'utf8')) : null;
+  const leavers = existsSync(LEAV) ? JSON.parse(readFileSync(LEAV, 'utf8')) : {};
+  const curMem = {}; german.forEach(c => curMem[c.clan_id] = (c.members || []).map(m => m.account_id));
+  const scannedAll = !process.env.MAX_PAGES;
+  if (prevMem && scannedAll) {
+    const prevInfo = prevMem._info || {};
+    for (const [cid, ids] of Object.entries(prevMem)) { if (cid === '_info') continue;
+      for (const id of ids) if (!memberOf[id] && !leavers[id]) leavers[id] = { from: prevInfo[cid] || { clan_id: +cid }, day: dayNo }; }
+  }
+  for (const id of Object.keys(leavers)) if (memberOf[id] || dayNo - leavers[id].day > C.leaverDays) delete leavers[id];
+  const lids = Object.keys(leavers); const clanless = [];
+  for (const ids of chunks(lids, 100)) {
+    const ca = (await api('clans/accountinfo/', { account_id: ids.join(','), fields: 'clan.clan_id' })).data || {};
+    for (const id of ids) { if (ca[id]?.clan) delete leavers[id]; else clanless.push(id); }
+  }
+  if (clanless.length) await pool(chunks(clanless, 100), 4, async ids => Object.assign(acc, (await api('account/info/', { account_id: ids.join(','), fields: 'account_id,nickname,last_battle_time,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt' })).data || {}));
+  const clanlessSet = new Set(clanless.map(String));
+  console.log('Verlasser beobachtet:', Object.keys(leavers).length, 'davon clanlos:', clanless.length);
+  if (scannedAll) {
+    curMem._info = Object.fromEntries(german.map(c => [c.clan_id, { clan_id: c.clan_id, tag: c.tag, name: c.name }]));
+    mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
+    writeFileSync(MEM, JSON.stringify(curMem)); writeFileSync(LEAV, JSON.stringify(leavers));
+  }
+
   // 5. Vorfilter Spieler
   const pre = Object.values(acc).filter(a => {
-    const cl = clans[memberOf[a.account_id]]; if (!cl || !(cl.inactive || cl.mini)) return false;
+    if (!a) return false;
+    const isLeaver = clanlessSet.has(String(a.account_id));
+    const cl = clans[memberOf[a.account_id]]; if (!isLeaver && (!cl || !(cl.inactive || cl.mini))) return false;
     const s = a.statistics?.all; if (!s || s.battles < C.minBattles) return false;
     return days(a.last_battle_time) <= C.activeDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
   });
@@ -117,11 +147,14 @@ async function main() {
     const hasRecent = rb >= C.recentMinBattles;
     if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
     top.sort((x, y) => y.b - x.b);
-    const s = a.statistics.all, cl = clans[memberOf[a.account_id]];
+    const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
       rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
-      clan: { tag: cl.tag, name: cl.name, clan_id: cl.clan_id }, clanAct: { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) }, why: cl.inactive ? 'Clan inaktiv' : 'Mini-Clan' };
+      clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
+      clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
+      prev: lv ? lv.from : null, left_day: lv ? lv.day : null,
+      why: !cl ? 'clanlos' : cl.mini && !cl.inactive ? 'Mini-Clan' : cl.mini ? 'Mini-Clan' : 'Clan inaktiv' };
   })).filter(Boolean).sort((x, y) => (y.rdpg ?? y.mdpg) - (x.rdpg ?? x.mdpg));
   for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
   mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
