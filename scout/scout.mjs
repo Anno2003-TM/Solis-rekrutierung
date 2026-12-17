@@ -48,6 +48,42 @@ let limited = 0, skipped = 0;
 async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
+// ---- tomato.gg (optional, mit API-Key) ----
+const TOMATO = process.env.TOMATO_API_KEY || '';
+let tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoShown = false;
+function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
+  if (d > 4) return '…'; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : [];
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).slice(0, 40).map(k => [k, shape(v[k], d + 1)])); return typeof v;
+}
+async function tomatoRecent(id) {
+  if (!TOMATO || tomatoFail > 20) return null;
+  const wait = tomatoLast + 1100 - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
+  try {
+    const r = await fetch(`https://api.tomato.gg/api/player/recents/eu/${id}?days=30`, { headers: { 'x-api-key': TOMATO } });
+    if (r.status === 429) { await sleep(5000); tomatoFail++; return null; }
+    if (!r.ok) { tomatoFail++; if (tomatoFail <= 3) console.warn('tomato.gg', r.status); return null; }
+    const j = await r.json(); tomatoOk++;
+    if (!tomatoShown) { tomatoShown = true; console.log('tomato.gg Antwort-Struktur:', JSON.stringify(shape(j)).slice(0, 3000)); }
+    return j?.data?.days?.['30'] || null;
+  } catch (e) { tomatoFail++; return null; }
+}
+// Sucht in der tomato-Antwort die Liste der Panzer und summiert die Meta-Panzer
+function tomatoMeta(rec, meta) {
+  if (!rec) return null;
+  const lists = []; (function walk(v, d) { if (d > 4 || !v) return; if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object' && ('tank_id' in v[0] || 'id' in v[0] || 'tankId' in v[0])) lists.push(v); return; } if (typeof v === 'object') Object.values(v).forEach(x => walk(x, d + 1)); })(rec, 0);
+  const tanks = lists.sort((a, b) => b.length - a.length)[0]; if (!tanks) return null;
+  let b = 0, d = 0, w = 0;
+  for (const t of tanks) {
+    const id = String(t.tank_id ?? t.tankId ?? t.id); if (!meta.has(id)) continue;
+    const bt = +(t.battles ?? t.total_battles ?? 0); if (!bt) continue;
+    const dmg = t.damage ?? t.damage_dealt ?? t.totalDamage ?? (t.dpg != null ? t.dpg * bt : null) ?? (t.avgDamage != null ? t.avgDamage * bt : null);
+    if (dmg == null) continue;
+    const wins = t.wins ?? (t.winrate != null ? (t.winrate > 1 ? t.winrate / 100 : t.winrate) * bt : 0);
+    b += bt; d += +dmg; w += +wins;
+  }
+  return { b, d, w };
+}
+
 const DE_WORDS = ['und','wir','der','die','das','ist','nicht','für','fuer','mit','sind','ein','eine','auf','suchen','spieler','mitglieder','spaß','spass','gefechte','mikro','discord','uns','euch','bei','auch','oder','zu','wer','lust','teamspeak','aktiv','zusammen'];
 const DE_STRONG = /deutsch|german|\bdach\b|österreich|schweiz/i;
 function isGerman(c) {
@@ -174,13 +210,18 @@ async function main() {
     const base = h.find(e => e[0] >= today - C.recentDays - 1);
     let rb = 0, rd = 0, rw = 0, rdays = 0;
     if (base && today - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = today - base[0]; }
+    let src = 'eigene Messung';
+    if (TOMATO && b >= C.minMetaBattles && d / b >= C.minMetaDpg - 400) {
+      const tm = tomatoMeta(await tomatoRecent(a.account_id), meta);
+      if (tm && tm.b >= 1) { rb = tm.b; rd = tm.d; rw = tm.w; rdays = 30; src = 'tomato.gg'; }
+    }
     const hasRecent = rb >= C.recentMinBattles;
     if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
-      rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
+      rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null,
@@ -193,6 +234,7 @@ async function main() {
 
   const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
+  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail);
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
 main().catch(e => { console.error(e); process.exit(1); });
