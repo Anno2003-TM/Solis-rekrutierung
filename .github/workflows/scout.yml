@@ -1,0 +1,36 @@
+name: Scout
+
+on:
+  schedule:
+    - cron: '0 4 * * *'   # täglich 05:00 Uhr deutscher Zeit
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scout/**', '.github/workflows/scout.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scout
+  cancel-in-progress: false
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Clans scannen
+        env:
+          WG_APP_ID: 231fdd01df4c4b3118b5fc2603d8a467
+        run: node scout/scout.mjs
+      - name: Ergebnis speichern
+        run: |
+          git config user.name "solx-scout"
+          git config user.email "solx-scout@users.noreply.github.com"
+          git add scout.json
+          git diff --cached --quiet || (git commit -m "Scout: neue Vorschläge" && git pull --rebase && git push)

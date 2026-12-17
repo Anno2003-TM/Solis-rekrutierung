@@ -62,7 +62,8 @@ a{color:inherit}
 <div class="in"><img src="https://eu.wargaming.net/clans/media/clans/emblems/cl_536/500163536/emblem_195x195.png" alt="SOLX-Wappen" width="96" height="96" style="margin-bottom:14px;filter:drop-shadow(0 4px 10px #0008)" onerror="this.remove()"><div><h1><span style="color:var(--sun)">[SOLX]</span> Solis · Rekrutierung</h1>
 <p>Spieler prüfen, mit euren Anforderungen vergleichen und Kandidaten bis zur Aufnahme verfolgen.</p></div></div>
 <nav role="tablist">
-<button role="tab" data-t="check" aria-selected="true">Spieler prüfen</button>
+<button role="tab" data-t="scout" aria-selected="true">Vorschläge <span id="scnt"></span></button>
+<button role="tab" data-t="check" aria-selected="false">Spieler prüfen</button>
 <button role="tab" data-t="clans" aria-selected="false">Clans durchsuchen</button>
 <button role="tab" data-t="list" aria-selected="false">Kandidaten <span id="cnt"></span></button>
 <button role="tab" data-t="msg" aria-selected="false">Nachricht</button>
@@ -71,7 +72,18 @@ a{color:inherit}
 </header>
 <main>
 
-<section id="check" class="on">
+<section id="scout" class="on">
+<div class="card">
+<div class="row" style="margin-top:0;justify-content:space-between">
+<h2 style="font-size:28px">Vorschläge vom Scout</h2>
+<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="shide" checked style="width:auto;margin:0"> schon gelistete ausblenden</label></div>
+<p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er nimmt deutschsprachige Clans, die inaktiv sind (unter 30 % aktive Mitglieder) oder nur bis zu 3 Mitglieder haben, und filtert deren aktive Spieler nach euren Anforderungen.</p>
+<p class="note" id="sinfo">Lade …</p>
+<div class="scroll"><table class="stack" id="stable"><thead><tr><th>Spieler</th><th>Meta-DPG</th><th>Meta-Gefechte</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<section id="check">
 <div class="card">
 <h2 style="font-size:28px">Spieler prüfen</h2>
 <p class="note">Einen oder bis zu 100 Spielernamen eingeben, getrennt durch Komma, Leerzeichen oder Zeilenumbruch. Ideal, um die Namen aus einem Gefechtsergebnis auf einmal durchzuchecken.</p>
@@ -205,7 +217,7 @@ let last=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
-function tab(t){if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
+function tab(t){if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 
 /* API */
@@ -480,6 +492,27 @@ function renderClans(){
   });
 }
 
+/* Scout-Vorschläge */
+let scout=null;
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}renderScout()}
+function renderScout(){
+  if(!scout)return;
+  const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
+  const ps=scout.candidates.filter(p=>!hide||!known.has(p.id));
+  $('scnt').textContent=ps.length?`(${ps.length})`:'';
+  $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${fmt(scout.scanned_clans)} Clans durchsucht · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(scout.candidates.length)} Spieler erfüllen eure Anforderungen.`;
+  $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
+   <td><b>${esc(p.name)}</b>${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
+   <td class="n"><b>${fmt(p.mdpg)}</b></td><td class="n">${fmt(p.mb)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td>
+   <td>[${esc(p.clan.tag)}] <span class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</span></td>
+   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}</td></tr>`).join('');
+  $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
+    if(!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
+}
+$('shide').onchange=renderScout;
+loadScout();
+
 /* Einstellungen */
 $('appid').value=load('appid','');
 $('appid').oninput=()=>save('appid',$('appid').value.trim());
@@ -503,7 +536,7 @@ $('saveall').onclick=async()=>{
 };
 $('saveall2').onclick=()=>{$('saveall').click();$('saveall').scrollIntoView({behavior:'smooth',block:'center'})};
 persist();
-if(SHARED&&$('ckey').value)syncList();
+if(SHARED&&$('ckey').value)syncList().then(()=>renderScout());
 if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
 }
 </script>

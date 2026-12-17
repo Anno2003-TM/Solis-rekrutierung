@@ -1,0 +1,118 @@
+// SOLX Scout: durchsucht alle EU-Clans nach deutschsprachigen, inaktiven Clans
+// (oder Mini-Clans) und filtert deren aktive Mitglieder nach unseren Anforderungen.
+// Ergebnis: scout.json im Repo-Hauptordner, das die Webseite im Tab "Vorschläge" zeigt.
+import { writeFileSync } from 'node:fs';
+
+const APP = process.env.WG_APP_ID;
+if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
+const API = 'https://api.worldoftanks.eu/wot/';
+const C = {
+  minMetaDpg: 2700,      // Ziel-DPG auf Meta-T10
+  minMetaBattles: 100,   // Mindest-Gefechte auf Meta-T10
+  minWr: 50,             // Vorfilter Siegrate gesamt (%)
+  minBattles: 3000,      // Vorfilter Gefechte gesamt
+  minDpgAll: 1500,       // Vorfilter DPG gesamt
+  activeDays: 14,        // aktiv = letztes Gefecht vor höchstens X Tagen
+  inactivePct: 30,       // Clan gilt als inaktiv, wenn weniger als X % aktiv sind
+  miniClan: 3,           // Clans mit höchstens X Mitgliedern gelten als Mini-Clan
+  ownClan: 500163536,
+};
+const META = ['Chieftain','60TP','Obj. 277','Obj. 279 (e)','Obj. 780','Progetto 65','S. Conqueror','EBR 105','STB-1','T-100 LT','Obj. 260','Kranvagn','VK 72.01 K','Carro 45 t','Obj. 140','Leopard 1','BZ-75','Vz. 55','CS-63','IS-7','Rinoceronte','121B','Manticore','Obj. 268/4','T110E5','Kpz. 07 P(E)'];
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let calls = 0, lastStart = 0;
+const GAP = 130; // ms zwischen Anfragen (~7-8/s)
+async function api(path, params) {
+  for (let a = 0; a < 6; a++) {
+    const wait = lastStart + GAP - Date.now(); lastStart = Math.max(Date.now(), lastStart + GAP);
+    if (wait > 0) await sleep(wait);
+    calls++;
+    try {
+      const r = await fetch(API + path + '?' + new URLSearchParams({ application_id: APP, ...params }));
+      const j = await r.json();
+      if (j.status === 'ok') return j;
+      if (/REQUEST_LIMIT|SOURCE_NOT_AVAILABLE/.test(j.error?.message || '')) { await sleep(1000 * (a + 1)); continue; }
+      throw new Error(path + ': ' + JSON.stringify(j.error));
+    } catch (e) { if (a === 5) throw e; await sleep(1500 * (a + 1)); }
+  }
+}
+async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } })); return out; }
+const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+const DE_WORDS = ['und','wir','der','die','das','ist','nicht','für','fuer','mit','sind','ein','eine','auf','suchen','spieler','mitglieder','spaß','spass','gefechte','mikro','discord','uns','euch','bei','auch','oder','zu','wer','lust','teamspeak','aktiv','zusammen'];
+const DE_STRONG = /deutsch|german|\bdach\b|österreich|schweiz/i;
+function isGerman(c) {
+  const t = ` ${c.name || ''} ${c.motto || ''} ${c.description || ''} `.toLowerCase();
+  if (DE_STRONG.test(t)) return true;
+  const words = new Set(t.split(/[^a-zäöüß]+/).filter(Boolean));
+  const hits = DE_WORDS.filter(w => ['discord','aktiv','lust'].includes(w) ? false : words.has(w)).length;
+  return hits >= 4 || (hits >= 2 && /[äöüß]/.test(t));
+}
+
+const now = Date.now() / 1000;
+const days = ts => ts ? (now - ts) / 86400 : 1e9;
+
+async function main() {
+  const t0 = Date.now();
+  // 1. Meta-Panzer
+  const t10 = {};
+  for (let p = 1, tot = 1; p <= tot; p++) { const j = await api('encyclopedia/vehicles/', { tier: 10, fields: 'short_name', page_no: p, limit: 100 }); Object.entries(j.data).forEach(([k, v]) => t10[k] = v.short_name); tot = j.meta.page_total; }
+  const want = META.map(norm); const meta = new Set(Object.keys(t10).filter(id => want.includes(norm(t10[id]))));
+  console.log('Meta-Panzer:', meta.size);
+
+  // 2. Alle Clans auflisten
+  const first = await api('clans/list/', { limit: 100, page_no: 1, fields: 'clan_id,members_count' });
+  const pages = Math.ceil(first.meta.total / 100);
+  const maxPages = +process.env.MAX_PAGES || pages;
+  console.log('Clans gesamt:', first.meta.total, 'Seiten:', pages, 'scanne:', Math.min(pages, maxPages));
+  const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : (await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data);
+  const clanIds = lists.flat().filter(c => c && c.members_count > 0 && c.clan_id !== C.ownClan).map(c => c.clan_id);
+  console.log('Clans mit Mitgliedern:', clanIds.length, 'Calls:', calls);
+
+  // 3. Clan-Infos, deutsche Clans finden
+  const infos = (await pool(chunks(clanIds, 100), 4, async ids => Object.values((await api('clans/info/', { clan_id: ids.join(','), fields: 'clan_id,tag,name,motto,description,members_count,members.account_id' })).data || {}))).flat().filter(Boolean);
+  const german = infos.filter(isGerman);
+  console.log('Deutsche Clans:', german.length, 'Calls:', calls);
+
+  // 4. Mitglieder: Aktivität + Grundstats
+  const memberOf = {}; german.forEach(c => (c.members || []).forEach(m => memberOf[m.account_id] = c.clan_id));
+  const acc = {};
+  await pool(chunks(Object.keys(memberOf), 100), 4, async ids => Object.assign(acc, (await api('account/info/', { account_id: ids.join(','), fields: 'account_id,nickname,last_battle_time,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt' })).data || {}));
+  const clans = {};
+  for (const c of german) {
+    const ms = (c.members || []).map(m => acc[m.account_id]).filter(Boolean);
+    const active = ms.filter(a => days(a.last_battle_time) <= C.activeDays).length;
+    const pct = ms.length ? active / ms.length * 100 : 0;
+    clans[c.clan_id] = { clan_id: c.clan_id, tag: c.tag, name: c.name, count: ms.length, active, pct, mini: ms.length <= C.miniClan, inactive: pct < C.inactivePct };
+  }
+  const targets = Object.values(clans).filter(c => c.inactive || c.mini);
+  console.log('Inaktive deutsche Clans:', targets.filter(c => c.inactive).length, 'Mini-Clans:', targets.filter(c => c.mini && !c.inactive).length);
+
+  // 5. Vorfilter Spieler
+  const pre = Object.values(acc).filter(a => {
+    const cl = clans[memberOf[a.account_id]]; if (!cl || !(cl.inactive || cl.mini)) return false;
+    const s = a.statistics?.all; if (!s || s.battles < C.minBattles) return false;
+    return days(a.last_battle_time) <= C.activeDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
+  });
+  console.log('Vorfilter:', pre.length, 'Calls:', calls);
+
+  // 6. Meta-T10-Stats
+  const found = (await pool(pre, 4, async a => {
+    const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id] || [];
+    let b = 0, d = 0, w = 0, tb = 0, td = 0; const top = [];
+    for (const x of t) { const id = String(x.tank_id); if (!t10[id] || !x.all.battles) continue; tb += x.all.battles; td += x.all.damage_dealt;
+      if (meta.has(id)) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
+    if (b < C.minMetaBattles || d / b < C.minMetaDpg) return null;
+    top.sort((x, y) => y.b - x.b);
+    const s = a.statistics.all, cl = clans[memberOf[a.account_id]];
+    return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
+      t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2), top: top.slice(0, 4), last: a.last_battle_time,
+      clan: { tag: cl.tag, name: cl.name, clan_id: cl.clan_id }, clanAct: { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) }, why: cl.inactive ? 'Clan inaktiv' : 'Mini-Clan' };
+  })).filter(Boolean).sort((x, y) => y.mdpg - x.mdpg);
+
+  const out = { generated_at: new Date().toISOString(), criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
+  writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
+  console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min');
+}
+main().catch(e => { console.error(e); process.exit(1); });
