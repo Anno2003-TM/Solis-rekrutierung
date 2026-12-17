@@ -54,6 +54,7 @@
       <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
     </div>
     <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
+    <p class="note" id="saction" aria-live="polite" hidden></p>
   </div>
   <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th aria-label="Aktionen"></th></tr></thead><tbody></tbody></table></div>
   <p class="table-empty" id="scout-empty" hidden>Keine passenden Spieler für diese Filter.</p>
@@ -70,6 +71,7 @@
 <div class="row"><button class="btn" id="go">Prüfen</button>
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="onlyok" style="width:auto;margin:0"> nur passende zeigen</label>
 <span id="status" aria-live="polite" class="note"></span></div>
+<p class="note" id="caction" aria-live="polite" hidden></p>
 </div>
 <div id="results"></div>
 </section>
@@ -231,7 +233,9 @@ async function api(path,params){
   if(!id)throw new Error('Bitte zuerst unter „Einstellungen“ die Application-ID eintragen.');
   const q=new URLSearchParams({application_id:id,...params});
   for(let a=0;a<3;a++){
-    const r=await fetch(API+path+'?'+q);const j=await r.json();
+    const r=await fetch(API+path+'?'+q);const raw=await r.text();
+    if(!raw.trim())throw new Error('Wargaming-API hat keine Daten zurückgegeben. Bitte erneut versuchen.');
+    let j;try{j=JSON.parse(raw)}catch{throw new Error('Wargaming-API hat eine ungültige Antwort geliefert. Bitte erneut versuchen.')}
     if(j.status==='ok')return j;
     if(j.error?.message==='REQUEST_LIMIT_EXCEEDED'){await sleep(600);continue}
     throw new Error('API-Fehler: '+(j.error?.message||'unbekannt')+(j.error?.field?' ('+j.error.field+')':''));
@@ -345,7 +349,7 @@ function renderResults(){
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
       <div><h3 style="font-size:26px">${esc(p.name)} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von '+esc(inC.contacted_by)+')':''}</b><br>`:''}${clanTxt(p)} · ${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div>
-      <button class="btn${inList?' alt':''}" data-add="${p.id}" ${inList?'disabled':''}>${inList?'Auf der Liste':'Zur Liste'}</button></div>
+      <button class="btn${inList?' alt':''}" data-add="${p.id}" ${inList?'disabled':''} title="Als angeschrieben zur Kandidatenliste hinzufügen">${inList?'Auf der Liste':'Zur Liste'}</button></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
        <div><div class="note">Gefechte auf Meta-T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate dort ${fmt(p.mwr,1)} % · alle T10: ${fmt(p.t10dpg)} DPG</div></div>
@@ -353,7 +357,7 @@ function renderResults(){
        <div><div class="note">Meistgespielte Meta-T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>
       </div>
       <div class="row">${r.map(x=>`<span class="v ${cls(x.ok,x.soft)}">${x.ok?'✓':'✗'} ${x.k}</span>`).join('')}</div></div>`}).join('');
-  $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);await addCand(p);renderResults()});
+  $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);b.disabled=true;await addCand(p);renderResults()});
 }
 
 /* Kandidaten (gemeinsam über Supabase, sonst lokal) */
@@ -368,26 +372,67 @@ async function sb(method,q,body,prefer){
   if(!key)throw new Error('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');
   const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
   if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Passwort falsch?':'Datenbank-Fehler '+r.status)}
-  return r.status===204?null:r.json();
+  // PostgREST commonly responds to return=minimal with 201 or 204 and no body.
+  // A successful HTTP response is sufficient here; never parse an empty body.
+  if(r.status===204||(prefer||'').includes('return=minimal'))return null;
+  const raw=await r.text();
+  if(!raw.trim()){
+    if(method==='GET')throw new Error('Datenbank hat keine Kandidatendaten zurückgegeben. Bitte erneut laden.');
+    return null;
+  }
+  try{return JSON.parse(raw)}catch{throw new Error('Ungültige Datenbank-Antwort. Bitte erneut versuchen.')}
 }
 function listMsg(t){$('lst').textContent=t}
+function candidateMsg(t,error=false){
+  listMsg(t);
+  const active=document.querySelector('section.on')?.id,el=active==='scout'?$('saction'):active==='check'?$('caction'):null;
+  if(el){el.textContent=t;el.hidden=!t;el.classList.toggle('bad',error)}
+}
 async function syncList(){
   if(!SHARED){persist();return}
   if(!$('ckey').value.trim()){listMsg('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');return}
   try{const base=CFG.sbUrl.replace(/\/$/,'');const k=await fetch(base+'/rest/v1/rpc/solx_key_ok',{method:'POST',headers:{apikey:CFG.sbKey,'Content-Type':'application/json','x-clan-key':$('ckey').value.trim()},body:'{}'}).then(r=>r.json()).catch(()=>null);
     if(k===false){listMsg('Clan-Passwort falsch, bitte unter „Einstellungen“ prüfen.');return}
-    const rows=await sb('GET','?select=*&order=added_at.desc');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
+    const rows=await sb('GET','?select=*&order=added_at.desc');if(!Array.isArray(rows))throw new Error('Datenbank hat keine gültige Kandidatenliste zurückgegeben.');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
   catch(e){listMsg(e.message)}
 }
 async function saveCand(c){
   c.updated_by=me();
-  if(!SHARED){persist();return}
-  try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.')}catch(e){listMsg(e.message)}
+  if(!SHARED){persist();return true}
+  try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.');return true}catch(e){listMsg(e.message);return false}
 }
-async function addCand(p,status='Neu'){
-  if(cands.some(c=>c.id===p.id))return;
-  const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:me()};
-  cands.push(c);persist();await saveCand(c);
+const pendingAdds=new Set();
+async function addCand(p,status='Angeschrieben'){
+  if(!p)return false;
+  if(cands.some(c=>c.id===p.id)){candidateMsg(`${p.name} ist bereits auf der Kandidatenliste.`);return false}
+  if(pendingAdds.has(p.id))return false;
+  const by=me(),assign=status!=='Aussortiert';
+  if(!by){candidateMsg('Bitte zuerst unter „Einstellungen“ deinen WoT-Namen eintragen.',true);return false}
+  const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:by,
+    contacted_by:assign?by:null,contacted_at:assign?new Date().toISOString():null};
+  pendingAdds.add(p.id);
+  try{
+    let saved=c,inserted=true;
+    if(SHARED){
+      // The first officer to add a player owns the existing entry. A parallel
+      // addition must not overwrite contact/status/notes from another officer.
+      const rows=await sb('POST','?on_conflict=id',[toRow(c)],'resolution=ignore-duplicates,return=representation');
+      let row=Array.isArray(rows)?rows[0]:null;
+      if(!row){
+        const existing=await sb('GET','?id=eq.'+encodeURIComponent(p.id)+'&select=*');
+        row=Array.isArray(existing)?existing[0]:null;
+        if(!row)throw new Error('Speicherung nicht bestätigt. Bitte erneut versuchen.');
+        inserted=false;
+      }
+      saved=fromRow(row);
+    }
+    const i=cands.findIndex(x=>x.id===p.id);
+    if(i<0)cands.push(saved);else cands[i]=saved;
+    persist();
+    candidateMsg(!inserted?`${p.name} war bereits auf der Liste. Die vorhandene Zuordnung bleibt erhalten.`:assign?`${p.name} wurde als angeschrieben von ${by} gespeichert.`:`${p.name} wurde aussortiert.`);
+    return true;
+  }catch(e){candidateMsg(e.message,true);return false}
+  finally{pendingAdds.delete(p.id)}
 }
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
 $('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
@@ -407,7 +452,7 @@ function renderList(){
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button></td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
   const contact=c=>{if(!me()){listMsg('Trag zuerst unter „Einstellungen“ deinen Namen ein.');return false}c.contacted_by=me();c.contacted_at=new Date().toISOString();return true};
-  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{const c=get(s.dataset.st);c.status=s.value;if(s.value==='Angeschrieben'&&!c.contacted_by)contact(c);saveCand(c);renderList()});
+  tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by&&!contact(c)){s.value=c.status;return}c.status=s.value;saveCand(c);renderList()});
   tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{const c=get(b.dataset.me);if(!contact(c))return;if(c.status==='Neu')c.status='Angeschrieben';saveCand(c);renderList()});
   tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c);renderList()});
   tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt))});
@@ -525,7 +570,7 @@ function renderScout(){
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
-   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></td></tr>`).join('');
+   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}" title="Als angeschrieben zur Kandidatenliste hinzufügen">Zur Liste</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
