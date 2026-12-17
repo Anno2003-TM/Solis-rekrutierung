@@ -198,7 +198,7 @@ const CFG={
 };
 /* ============================================== */
 const API='https://api.worldoftanks.eu/wot/';
-const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse'];
+const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
 const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100};
 const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -398,9 +398,9 @@ async function saveCand(c){
   if(!SHARED){persist();return}
   try{await sb('POST','?on_conflict=id',[toRow(c)],'resolution=merge-duplicates,return=minimal');listMsg('Gespeichert.')}catch(e){listMsg(e.message)}
 }
-async function addCand(p){
+async function addCand(p,status='Neu'){
   if(cands.some(c=>c.id===p.id))return;
-  const c={...p,clanAct:clanOf(p),status:'Neu',note:'',added:Date.now(),added_by:me()};
+  const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:me()};
   cands.push(c);persist();await saveCand(c);
 }
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?`(${cands.length})`:''}
@@ -409,7 +409,7 @@ $('flt').onchange=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
 function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
 function renderList(){
-  const f=$('flt').value,ps=sortRows(cands.filter(c=>!f||c.status===f),sortC);markSort('ctable',sortC);
+  const f=$('flt').value,ps=sortRows(cands.filter(c=>f?c.status===f:c.status!=='Aussortiert'),sortC);markSort('ctable',sortC);
   $('empty').style.display=cands.length?'none':'';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
@@ -521,10 +521,10 @@ let scout=null;
 async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}renderScout()}
 function renderScout(){
   if(!scout)return;
-  const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
+  const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>c.status==='Aussortiert').map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
-  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
+  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
   markSort('stable',sortS);
   $('scnt').textContent=ps.length?`(${ps.length})`:'';
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
@@ -533,9 +533,11 @@ function renderScout(){
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`[${esc(p.clan.tag)}]${p.role?' · <b>'+roleTxt(p.role)+'</b>':''} <div class="small note">${esc(p.why)} · ${fmt(p.clanAct.active)}/${fmt(p.clanAct.count)} aktiv</div>`:`<span class="ok">clanlos</span><div class="small note">vorher [${esc(p.prev?.tag||'?')}]${p.role?' als '+roleTxt(p.role):''}</div>`}</td>
-   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}</td></tr>`).join('');
+   <td>${known.has(p.id)?'':`<button class="btn" data-sadd="${p.id}">Zur Liste</button>`}<button class="cp" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
+  $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
+    if(c){c.status='Aussortiert';persist();await saveCand(c)}else await addCand(p,'Aussortiert');renderScout()});
 }
 $('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
