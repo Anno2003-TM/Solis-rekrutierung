@@ -136,7 +136,7 @@
 <p class="note">Dein Name wird beim Hinzufügen und beim Anschreiben zugeordnet. Dein Profil und Clan-Passwort bleiben in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
-<div class="card"><h3>Anno Rekrutierungs Manager</h3><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="chat-bridge" type="checkbox" style="width:auto;margin:0"> Chatentwürfe direkt in WoT öffnen</label><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Nur in diesem Browser aktiviert. Die Standardvorlage für clanlose Spieler wird bei aktivierter Anbindung auf das WoT-Chatlimit gekürzt; eigene Vorlagen bleiben unverändert.</p><div class="row"><a class="btn" href="downloads/Anno-Rekrutierungs-Manager.zip" download>Anno Rekrutierungs Manager herunterladen</a><span class="note">v0.1.0 · Windows · eigenständig</span></div><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p></div>
+<div class="card"><h3>Anno Rekrutierungs Manager</h3><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="chat-bridge" type="checkbox" style="width:auto;margin:0"> Chatentwürfe direkt in WoT öffnen</label><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Nur in diesem Browser aktiviert. Die Standardvorlage für clanlose Spieler wird bei aktivierter Anbindung auf das WoT-Chatlimit gekürzt; eigene Vorlagen bleiben unverändert.</p><div class="row"><a class="btn" href="downloads/Anno-Rekrutierungs-Manager.zip" download>Anno Rekrutierungs Manager herunterladen</a><span class="note">v0.1.0 · Windows · eigenständig</span></div><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p><p class="note" id="recruitment-compatibility-status" aria-live="polite">Letzter lokaler Test: WoT EU 2.4.2.2. GitHub-Kompatibilitätsstatus wird geladen …</p></div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
 <p class="note">Das Tool liest die öffentlichen Spielerdaten über die offizielle Wargaming-API. Dafür braucht es eine kostenlose Application-ID: auf <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> mit deinem WG-Konto anmelden, „Add application“, Typ <b>Mobile / Standalone</b>, Namen vergeben, die ID hier eintragen.</p>
@@ -215,7 +215,7 @@ function markSort(id,s){document.querySelectorAll('#'+id+' th[data-s]').forEach(
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
-function tab(t){if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
+function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 document.querySelector('nav').addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -509,6 +509,18 @@ save('texts',texts);
 const templateFor=p=>p?.clan?'Im Clan':'Clanlos';
 const templateText=k=>texts[k]??(chatBridge&&k==='Clanlos'?DRAFT_CLANLESS:TPL[k])??'';
 const textFor=(p,k)=>String(templateText(k)).replaceAll('{name}',p?.name||'Spieler').replaceAll('{dpg}',p?.mdpg!=null?fmt(p.mdpg):'deinem');
+async function readRecruitmentCompatibility(){
+  const el=$('recruitment-compatibility-status');if(!el)return;
+  try {
+    const response=await fetch('https://raw.githubusercontent.com/Anno2003-TM/Mods-WOT-Anno/recruitment-status/recruitment-status.json',{cache:'no-store'});
+    if(!response.ok)throw new Error('status');
+    const d=await response.json(),version=/^\d+(?:\.\d+){3}$/.test(d.wot_version||'')?d.wot_version:'unbekannt';
+    const build=/^\d+$/.test(d.client_build||'')?' · Build '+d.client_build:'';
+    if(d.state==='compatible')el.textContent='GitHub-Kompatibilitätscheck: WoT '+version+build+' – Chat-Schnittstellen unverändert.';
+    else if(d.state==='needs-review')el.textContent='WoT '+version+build+' – Chat-Schnittstellen geändert; ein geprüftes Mod-Update ist erforderlich.';
+    else el.textContent='WoT '+version+' – GitHub wartet auf die Chat-Schnittstellenprüfung vom PC.';
+  }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
+}
 function draftBtn(p,source){
   if(!chatBridge||p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
   return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Privatchat öffnen und passenden Text einsetzen – kein Versand">In WoT öffnen</button>`;
