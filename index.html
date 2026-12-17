@@ -135,7 +135,7 @@ a{color:inherit}
 <h2 style="font-size:28px">Du</h2>
 <div class="grid">
 <div><label for="me">Dein Name (WoT-Name)</label><input id="me" autocomplete="nickname" placeholder="z. B. Anno_IsQuestionable"></div>
-<div id="ckeybox"><label for="ckey">Clan-Schlüssel (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
+<div id="ckeybox"><label for="ckey">Clan-Passwort (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
 </div>
 <p class="note">Dein Name steht in der Liste, wenn du jemanden hinzufügst oder anschreibst. Beides wird nur in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest"></span></div>
@@ -348,16 +348,17 @@ function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SK
 function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at}}
 async function sb(method,q,body,prefer){
   const key=$('ckey').value.trim();
-  if(!key)throw new Error('Bitte unter „Einstellungen“ den Clan-Schlüssel eintragen.');
+  if(!key)throw new Error('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');
   const r=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/candidates'+q,{method,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key,Prefer:prefer||'return=representation'},body:body?JSON.stringify(body):undefined});
-  if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Schlüssel falsch?':'Datenbank-Fehler '+r.status)}
+  if(!r.ok){const t=await r.text();throw new Error(r.status===401||r.status===403||/row-level/i.test(t)?'Kein Zugriff: Clan-Passwort falsch?':'Datenbank-Fehler '+r.status)}
   return r.status===204?null:r.json();
 }
 function listMsg(t){$('lst').textContent=t}
 async function syncList(){
   if(!SHARED){persist();return}
+  if(!$('ckey').value.trim()){listMsg('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');return}
   try{const base=CFG.sbUrl.replace(/\/$/,'');const k=await fetch(base+'/rest/v1/rpc/solx_key_ok',{method:'POST',headers:{apikey:CFG.sbKey,'Content-Type':'application/json','x-clan-key':$('ckey').value.trim()},body:'{}'}).then(r=>r.json()).catch(()=>null);
-    if(k===false){listMsg('Clan-Schlüssel falsch, bitte unter „Einstellungen“ prüfen.');return}
+    if(k===false){listMsg('Clan-Passwort falsch, bitte unter „Einstellungen“ prüfen.');return}
     const rows=await sb('GET','?select=*&order=added_at.desc');cands=rows.map(fromRow);persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
   catch(e){listMsg(e.message)}
 }
