@@ -38,6 +38,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--mute);font-weight:600}
+th[data-s]{cursor:pointer;user-select:none;white-space:nowrap}th[data-s]:hover{color:var(--ink)}th[data-s].asc::after{content:' ▲'}th[data-s].desc::after{content:' ▼'}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .v{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
 .v.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
@@ -79,8 +80,11 @@ a{color:inherit}
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="shide" checked style="width:auto;margin:0"> schon gelistete ausblenden</label></div>
 <p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Gefiltert wird mit euren Werten aus den Einstellungen. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder rechnet ihn aus seinen täglichen Messungen selbst aus. Gibt es keinen Recent-Wert, zählt der Gesamtwert.</p>
 <div id="srun" class="card" style="display:none;background:var(--bg);margin:12px 0"></div>
+<div class="row"><input id="sq" type="search" placeholder="Name oder Clan-Tag suchen" aria-label="Suchen" style="max-width:280px;margin:0">
+<select id="stype" aria-label="Art" style="width:auto;margin:0"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select>
+<select id="ssort" aria-label="Sortierung" style="width:auto;margin:0"><option value="dpg">Beste DPG zuerst</option><option value="rdpg">Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></div>
 <p class="note" id="sinfo">Lade …</p>
-<div class="scroll"><table class="stack" id="stable"><thead><tr><th>Spieler</th><th>Meta-DPG recent</th><th>Meta-DPG gesamt</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th></th></tr></thead><tbody></tbody></table></div>
 </div>
 </section>
 
@@ -116,7 +120,7 @@ a{color:inherit}
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
 <p class="note" id="lst"></p>
-<div class="scroll"><table class="stack" id="ctable"><thead><tr><th>Spieler</th><th>Status</th><th>Angeschrieben von</th><th>Deutsch</th><th>Meta-DPG</th><th>Siegrate</th><th>Letztes Gefecht</th><th>Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Angeschrieben von</th><th>Deutsch</th><th data-s="dpg">Meta-DPG</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
@@ -215,6 +219,12 @@ const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}
 let crit=Object.assign({},DEF,load('crit',{}));
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
+/* Sortieren */
+let sortS={k:'dpg',dir:-1},sortC={k:'added',dir:-1};
+const sval=(p,k)=>k==='dpg'?(p.rdpg??p.mdpg??0):k==='rdpg'?(p.rdpg??-1):k==='last'?(p.last||0):k==='name'?p.name.toLowerCase():k==='clan'?(p.clan?.tag||'~'+(p.prev?.tag||'')).toLowerCase():k==='status'?STATUS.indexOf(p.status):k==='contacted_by'?(p.contacted_by||'~').toLowerCase():(p[k]??-1);
+function sortRows(a,s){return [...a].sort((x,y)=>{const u=sval(x,s.k),v=sval(y,s.k);return (u<v?-1:u>v?1:0)*s.dir})}
+function markSort(id,s){document.querySelectorAll('#'+id+' th[data-s]').forEach(th=>{th.classList.toggle('asc',th.dataset.s===s.k&&s.dir>0);th.classList.toggle('desc',(th.dataset.s===s.k||(s.k==='dpg'&&th.dataset.s===(id==='stable'?'':'dpg')))&&s.dir<0)})}
+
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
@@ -391,7 +401,7 @@ $('flt').onchange=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
 function contactTxt(p){return p.contacted_by?`${esc(p.contacted_by)}<div class="small note">${dt(p.contacted_at)}</div>`:`<button class="btn alt" data-me="${p.id}">Ich schreibe an</button>`}
 function renderList(){
-  const f=$('flt').value,ps=cands.filter(c=>!f||c.status===f);
+  const f=$('flt').value,ps=sortRows(cands.filter(c=>!f||c.status===f),sortC);markSort('ctable',sortC);
   $('empty').style.display=cands.length?'none':'';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b> ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
@@ -500,7 +510,9 @@ function renderScout(){
   if(!scout)return;
   const known=new Set(cands.map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
-  const ps=scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&okClan(p)&&(!hide||!known.has(p.id)));
+  const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
+  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&okClan(p)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
+  markSort('stable',sortS);
   $('scnt').textContent=ps.length?`(${ps.length})`:'';
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
     `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${scout.full_scan===false?'Schnellsuche':fmt(scout.scanned_clans)+' Clans durchsucht'} · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(ps.length)} Spieler passen zu euren Einstellungen (${fmt(crit.dpg)} DPG, Clan unter ${fmt(crit.inact)} % aktiv).`;
@@ -512,7 +524,10 @@ function renderScout(){
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p);renderScout()});
 }
-$('shide').onchange=renderScout;
+$('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
+$('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
+$('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};renderScout()};
+$('ctable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortC=sortC.k===k?{k,dir:-sortC.dir}:{k,dir:['name','clan','status','contacted_by'].includes(k)?1:-1};renderList()};
 loadScout();
 /* Live-Status des Scout-Laufs über die öffentliche GitHub-API */
 const GH='https://api.github.com/repos/Anno2003-TM/Solis-rekrutierung/actions/workflows/scout.yml/runs?per_page=10';
