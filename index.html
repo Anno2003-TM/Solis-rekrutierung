@@ -1,162 +1,138 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SOLX Rekrutierung</title>
+<title>SOLX · Rekrutierung</title>
+<meta name="theme-color" content="#171719">
+<meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;
---bg:light-dark(#f4ead8,#1c120a);--panel:light-dark(#fffaf0,#2a1b0f);--ink:light-dark(#2a1a0c,#f3e6cf);--mute:light-dark(#6e5a44,#c2ab8c);
---line:light-dark(#e2cfae,#4a3220);--olive:#3a2410;--sun:#f5b945;--ok:light-dark(#1f7a3a,#5fd07d);--bad:light-dark(#b3261e,#ff7b70);--warn:light-dark(#8a6200,#ffcc4d)}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Saira Condensed",Impact,sans-serif;line-height:1.05;margin:0}
-header{background:linear-gradient(160deg,#4a2e12,#24150a);color:#f3e6cf;border-bottom:4px solid var(--sun);padding:28px 16px 0;position:relative;overflow:hidden}
-header .in{max-width:1240px;margin:auto;display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap}
-header h1{font-size:clamp(34px,5vw,52px)}
-header p{margin:6px 0 18px;color:#e0c9a6;max-width:60ch}
-.sunbg{position:absolute;right:-60px;top:-80px;width:340px;height:340px;opacity:.9}
-nav{max-width:1240px;margin:auto;display:flex;gap:4px;flex-wrap:wrap;position:relative}
-nav button{background:transparent;color:#ecd9b8;border:0;border-radius:10px 10px 0 0;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
-nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-main{max-width:1240px;margin:auto;padding:20px 16px 60px}
-section{display:none}section.on{display:block}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
-label{display:block;font-size:14px;color:var(--mute);font-weight:500}
-input,textarea,select{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:4px}
-textarea{min-height:110px;resize:vertical}
-input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.btn{background:var(--sun);color:#2a1a0c;border:0;border-radius:10px;padding:11px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:44px}
-.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.cp{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:3px 8px;font:600 12px Inter,sans-serif;cursor:pointer;margin-left:6px;vertical-align:middle}.cp:hover{border-color:var(--sun);color:var(--sun)}
-.btn:disabled{opacity:.5;cursor:wait}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
-.note{font-size:14px;color:var(--mute)}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--mute);font-weight:600}
-th[data-s]{cursor:pointer;user-select:none;white-space:nowrap}th[data-s]:hover{color:var(--ink)}th[data-s].asc::after{content:' ▲'}th[data-s].desc::after{content:' ▼'}
-td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.v{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
-.v.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
-.v.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
-.v.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.big{font:700 34px "Saira Condensed",sans-serif}
-a{color:inherit}
-.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#a8662a,var(--sun))}
-.msg{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:14px}
-#status{min-height:22px}
-.small{font-size:13px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="solis.css">
+<script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header>
-<svg class="sunbg" viewBox="0 0 200 200" aria-hidden="true" style="opacity:.25"><g fill="#f5b945"><circle cx="100" cy="100" r="44"/><g opacity=".55">
-<path d="M100 10l7 30h-14zM100 190l-7-30h14zM10 100l30-7v14zM190 100l-30 7v-14zM36 36l26 16-10 10zM164 164l-26-16 10-10zM36 164l16-26 10 10zM164 36l-16 26-10-10z"/></g></g></svg>
-<div class="in"><img src="https://eu.wargaming.net/clans/media/clans/emblems/cl_536/500163536/emblem_195x195.png" alt="SOLX-Wappen" width="96" height="96" style="margin-bottom:14px;filter:drop-shadow(0 4px 10px #0008)" onerror="this.remove()"><div><h1><span style="color:var(--sun)">[SOLX]</span> Solis · Rekrutierung</h1>
-<p>Spieler prüfen, mit euren Anforderungen vergleichen und Kandidaten bis zur Aufnahme verfolgen.</p></div></div>
-<nav role="tablist">
-<button role="tab" data-t="scout" aria-selected="true">Vorschläge <span id="scnt"></span></button>
-<button role="tab" data-t="check" aria-selected="false">Spieler prüfen</button>
-<button role="tab" data-t="clans" aria-selected="false">Clans durchsuchen</button>
-<button role="tab" data-t="list" aria-selected="false">Kandidaten <span id="cnt"></span></button>
-<button role="tab" data-t="msg" aria-selected="false">Nachricht</button>
-<button role="tab" data-t="set" aria-selected="false">Einstellungen</button>
-</nav>
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <img class="brand-emblem" src="https://eu.wargaming.net/clans/media/clans/emblems/cl_536/500163536/emblem_195x195.png" alt="SOLX-Wappen" width="54" height="54" onerror="this.remove()">
+      <div><h1><span>[SOLX]</span> Solis</h1><small>World of Tanks · Rekrutierung</small></div>
+    </div>
+    <nav role="tablist" aria-label="Rekrutierungsbereiche">
+      <button role="tab" id="tab-scout" aria-controls="scout" data-t="scout" aria-selected="true">Vorschläge <span class="nav-count" id="scnt"></span></button>
+      <button role="tab" id="tab-check" aria-controls="check" data-t="check" aria-selected="false">Spieler prüfen</button>
+      <button role="tab" id="tab-clans" aria-controls="clans" data-t="clans" aria-selected="false">Clans durchsuchen</button>
+      <button role="tab" id="tab-list" aria-controls="list" data-t="list" aria-selected="false">Kandidaten <span class="nav-count" id="cnt"></span></button>
+      <button role="tab" id="tab-msg" aria-controls="msg" data-t="msg" aria-selected="false">Nachricht</button>
+      <button role="tab" id="tab-set" aria-controls="set" data-t="set" aria-selected="false">Einstellungen</button>
+    </nav>
+    <div class="header-actions">
+      <a class="clan-link" href="https://eu.wargaming.net/clans/wot/500163536/" target="_blank" rel="noopener" aria-label="SOLX Clanprofil öffnen">Clanprofil ↗</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Darstellung wechseln" aria-label="Helles Design aktivieren">Hell</button>
+    </div>
+  </div>
 </header>
 <main>
 
-<section id="scout" class="on">
-<div class="card">
-<div class="row" style="margin-top:0;justify-content:space-between">
-<h2 style="font-size:28px">Vorschläge vom Scout</h2>
-<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="shide" checked style="width:auto;margin:0"> schon gelistete ausblenden</label></div>
-<p class="note">Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Gefiltert wird mit euren Werten aus den Einstellungen. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder rechnet ihn aus seinen täglichen Messungen selbst aus. Gibt es keinen Recent-Wert, zählt der Gesamtwert.</p>
-<div id="srun" class="card" style="display:none;background:var(--bg);margin:12px 0"></div>
-<div class="row"><input id="sq" type="search" placeholder="Name oder Clan-Tag suchen" aria-label="Suchen" style="max-width:280px;margin:0">
-<select id="stype" aria-label="Art" style="width:auto;margin:0"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select>
-<select id="ssort" aria-label="Sortierung" style="width:auto;margin:0"><option value="dpg">Beste DPG zuerst</option><option value="rdpg">Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></div>
-<p class="note" id="sinfo">Lade …</p>
-<div class="scroll"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th></th></tr></thead><tbody></tbody></table></div>
+<section id="scout" class="on" role="tabpanel" aria-labelledby="tab-scout">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Scout-Vorschläge</h2><p>Aktive Spieler finden, die zu euren Rekrutierungsanforderungen passen.</p></div></div>
+<div class="metrics" aria-label="Scout-Übersicht">
+  <div class="metric"><span class="metric-label">Passende Spieler</span><strong class="metric-value" id="metric-matching">–</strong></div>
+  <div class="metric"><span class="metric-label" id="metric-scanned-label">Durchsuchte Clans</span><strong class="metric-value" id="metric-scanned">–</strong></div>
+  <div class="metric"><span class="metric-label">Deutschsprachige Clans</span><strong class="metric-value" id="metric-german">–</strong></div>
+  <div class="metric"><span class="metric-label">Inaktive / Mini-Clans</span><strong class="metric-value" id="metric-target">–</strong></div>
+</div>
+<div class="card table-card">
+  <div class="card-heading"><div><h3>Spielerliste</h3></div></div>
+  <div class="filter-area">
+    <div id="srun" class="card" style="display:none"></div>
+    <div class="filter-row">
+      <label>Spieler oder Clan suchen<input id="sq" type="search" placeholder="Name oder Clan-Tag" aria-label="Suchen"></label>
+      <label>Clanstatus<select id="stype" aria-label="Art"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select></label>
+      <label>Sortierung<select id="ssort" aria-label="Sortierung"><option value="dpg">Beste DPG zuerst</option><option value="rdpg">Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></label>
+      <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
+    </div>
+    <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th aria-label="Aktionen"></th></tr></thead><tbody></tbody></table></div>
+  <p class="table-empty" id="scout-empty" hidden>Keine passenden Spieler für diese Filter.</p>
 </div>
 </section>
 
-<section id="check">
-<div class="card">
-<h2 style="font-size:28px">Spieler prüfen</h2>
-<p class="note">Einen oder bis zu 100 Spielernamen eingeben, getrennt durch Komma, Leerzeichen oder Zeilenumbruch. Ideal, um die Namen aus einem Gefechtsergebnis auf einmal durchzuchecken.</p>
+<section id="check" role="tabpanel" aria-labelledby="tab-check">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Spieler prüfen</h2><p>Vergleiche einzelne Spieler oder ein ganzes Gefecht mit euren Anforderungen.</p></div></div>
+<div class="card compact-form">
+<h3>Spielernamen eingeben</h3>
+<p class="note">Bis zu 100 Namen, getrennt durch Komma, Leerzeichen oder Zeilenumbruch.</p>
 <label for="names">Spielernamen (EU)</label>
 <textarea id="names" placeholder="z. B. Spieler_1, Spieler_2"></textarea>
 <div class="row"><button class="btn" id="go">Prüfen</button>
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="onlyok" style="width:auto;margin:0"> nur passende zeigen</label>
-<span id="status" class="note"></span></div>
+<span id="status" aria-live="polite" class="note"></span></div>
 </div>
 <div id="results"></div>
 </section>
 
-<section id="clans">
-<div class="card">
-<h2 style="font-size:28px">Clans durchsuchen</h2>
-<p class="note">Clan-Tags eingeben. Das Tool zeigt, wie viele Mitglieder in den letzten Tagen gespielt haben. Bei toten oder fast toten Clans kannst du die Mitglieder mit einem Klick gegen eure Anforderungen prüfen.</p>
+<section id="clans" role="tabpanel" aria-labelledby="tab-clans">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Clans durchsuchen</h2><p>Aktivität von Clans bewerten und Mitglieder gegen die SOLX-Anforderungen prüfen.</p></div></div>
+<div class="card compact-form">
+<h3>Clan-Tags eingeben</h3>
+<p class="note">Das Tool zeigt, wie viele Mitglieder in den letzten Tagen aktiv waren.</p>
 <label for="ctags">Clan-Tags (EU)</label>
 <input id="ctags" placeholder="z. B. ABC, XYZ">
-<div class="row"><button class="btn" id="cgo">Clans prüfen</button><span id="cstatus" class="note"></span></div>
+<div class="row"><button class="btn" id="cgo">Clans prüfen</button><span id="cstatus" aria-live="polite" class="note"></span></div>
 </div>
 <div id="cres"></div>
 </section>
 
-<section id="list">
-<div class="card">
-<div class="row" style="margin-top:0;justify-content:space-between">
-<h2 style="font-size:28px">Kandidaten</h2>
+<section id="list" role="tabpanel" aria-labelledby="tab-list">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Kandidaten</h2><p>Kontakte und Fortschritt im gemeinsamen Rekrutierungsprozess verwalten.</p></div></div>
+<div class="card table-card">
+<div class="card-heading">
+<h3>Kandidatenliste</h3>
 <div class="row" style="margin-top:0">
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
-<p class="note" id="lst"></p>
-<div class="scroll"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Angeschrieben von</th><th>Deutsch</th><th data-s="dpg">Meta-DPG</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="filter-area"><p class="note" id="lst" aria-live="polite"></p></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Angeschrieben von</th><th>Deutsch</th><th data-s="dpg">Meta-DPG</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
 <h3 style="font-size:22px">Sichern und teilen</h3>
 <p class="note">Die Liste liegt nur in diesem Browser. Mit „Kopieren“ bekommst du sie als Text, z. B. für andere Offiziere; „Einfügen“ übernimmt so einen Text wieder.</p>
 <textarea id="io" placeholder="Hier erscheint die Liste als Text oder hier einfügen"></textarea>
-<div class="row"><button class="btn alt" id="exp">Kopieren</button><button class="btn alt" id="imp">Einfügen</button><span id="iost" class="note"></span></div>
+<div class="row"><button class="btn alt" id="exp">Kopieren</button><button class="btn alt" id="imp">Einfügen</button><span id="iost" aria-live="polite" class="note"></span></div>
 </div>
 </section>
 
-<section id="msg">
+<section id="msg" role="tabpanel" aria-labelledby="tab-msg">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Anschreiben</h2><p>Persönliche Nachrichten für Ingame-DM oder Discord vorbereiten.</p></div></div>
 <div class="card">
-<h2 style="font-size:28px">Anschreiben</h2>
-<p class="note">Vorlage für die Ingame-DM oder Discord. {name} wird durch den Spielernamen ersetzt ({dpg} geht auch noch, falls du den Schaden doch erwähnen willst).</p>
+<h3>Nachricht erstellen</h3>
+<p class="note">Die Platzhalter {name} und {dpg} werden automatisch in der Vorschau ersetzt.</p>
 <div class="grid">
 <div><label for="mname">Spieler</label><input id="mname" list="mlist" placeholder="Name"><datalist id="mlist"></datalist></div>
 <div><label for="mtpl">Vorlage</label><select id="mtpl"></select></div>
 </div>
-<label for="mtext" style="margin-top:12px">Text (bearbeitbar, wird gespeichert)</label>
-<textarea id="mtext" style="min-height:180px"></textarea>
-<h3 style="font-size:18px;margin-top:14px">Vorschau</h3>
-<div class="msg" id="mprev"></div>
-<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" class="note"></span></div>
+<div class="message-layout">
+  <div><label for="mtext">Text (bearbeitbar, wird gespeichert)</label><textarea id="mtext"></textarea></div>
+  <div><h3>Vorschau</h3><div class="msg" id="mprev"></div></div>
+</div>
+<div class="row"><button class="btn" id="mcopy">Text kopieren</button><button class="btn alt" id="mreset">Vorlage zurücksetzen</button><span id="mst" aria-live="polite" class="note"></span></div>
 </div>
 </section>
 
-<section id="set">
-<div class="card">
-<h2 style="font-size:28px">Du</h2>
+<section id="set" role="tabpanel" aria-labelledby="tab-set">
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Einstellungen</h2><p>Dein Profil, Rekrutierungsanforderungen und die T10-Meta-Auswahl anpassen.</p></div></div>
+<div class="card identity-card">
+<h2>Dein Profil</h2>
 <div class="grid">
 <div><label for="me">Dein Name (WoT-Name)</label><input id="me" autocomplete="nickname" placeholder="z. B. Anno_IsQuestionable"></div>
 <div id="ckeybox"><label for="ckey">Clan-Passwort (bekommst du von Tobi)</label><input id="ckey" type="password" autocomplete="off"></div>
 </div>
 <p class="note">Dein Name steht in der Liste, wenn du jemanden hinzufügst oder anschreibst. Beides wird nur in diesem Browser gespeichert.</p>
-<div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest"></span></div>
+<div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
@@ -175,13 +151,13 @@ a{color:inherit}
 <div><label for="c_inact">Clan gilt als inaktiv unter (% aktive Mitglieder)</label><input id="c_inact" type="number" step="5"></div>
 <div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Deutsch (in der Liste abhaken)</option><option value="">egal</option></select></div>
 </div>
-<div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst"></span></div>
+<div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst" aria-live="polite"></span></div>
 <p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern (nur Panzer mit mindestens 20 Gefechten zählen), nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
 </div>
 <div class="card">
 <h2 style="font-size:28px">T10-Meta-Panzer</h2>
 <p class="note">Nur Gefechte auf diesen Panzern zählen für den Meta-DPG. Vorausgewählt ist ein Startvorschlag, passe ihn an eure Bollwerk- und Manöver-Aufstellung an.</p>
-<div class="row"><button class="btn alt" id="mload">Panzerliste laden</button><button class="btn alt" id="mdef">Vorschlag wiederherstellen</button><span class="note" id="metast"></span></div>
+<div class="row"><button class="btn alt" id="mload">Panzerliste laden</button><button class="btn alt" id="mdef">Vorschlag wiederherstellen</button><span class="note" id="metast" aria-live="polite"></span></div>
 <div id="metagrid" class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:4px 14px"></div>
 </div>
 <div class="row"><button class="btn" id="saveall2">Speichern</button></div>
@@ -238,6 +214,16 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* Tabs */
 function tab(t){if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout')renderScout();if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+document.querySelector('nav').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  const tabs=[...document.querySelectorAll('nav button')],i=tabs.indexOf(document.activeElement);
+  if(i<0)return;e.preventDefault();
+  const n=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  tabs[n].focus();tab(tabs[n].dataset.t);
+});
+const themeButton=$('theme-toggle');
+function renderTheme(){const l=document.documentElement.dataset.theme==='light';themeButton.textContent=l?'Dunkel':'Hell';themeButton.setAttribute('aria-label',l?'Dunkles Design aktivieren':'Helles Design aktivieren');themeButton.title=themeButton.getAttribute('aria-label');}
+themeButton.onclick=()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('solx.theme',t)}catch{}renderTheme()};renderTheme();
 
 /* API */
 async function api(path,params){
@@ -403,7 +389,7 @@ async function addCand(p,status='Neu'){
   const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:me()};
   cands.push(c);persist();await saveCand(c);
 }
-function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?`(${cands.length})`:''}
+function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
 $('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
@@ -413,7 +399,7 @@ function renderList(){
   $('empty').style.display=cands.length?'none':'';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von '+esc(p.added_by):''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
-   <td><select data-st="${p.id}" aria-label="Status">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
+   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
    <td>${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}${p.role?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
@@ -526,9 +512,15 @@ function renderScout(){
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
   const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||(p.clan?.tag||p.prev?.tag||'').toLowerCase().includes(q))),sortS);
   markSort('stable',sortS);
-  $('scnt').textContent=ps.length?`(${ps.length})`:'';
+  $('scnt').textContent=ps.length?fmt(ps.length):'';
+  $('metric-matching').textContent=scout.missing?'–':fmt(ps.length);
+  $('metric-scanned-label').textContent=scout.full_scan===false?'Clans in Schnellsuche':'Durchsuchte Clans';
+  $('metric-scanned').textContent=fmt(scout.scanned_clans);
+  $('metric-german').textContent=fmt(scout.german_clans);
+  $('metric-target').textContent=fmt(scout.target_clans);
+  $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · ${scout.full_scan===false?'Schnellsuche':fmt(scout.scanned_clans)+' Clans durchsucht'} · ${fmt(scout.german_clans)} deutschsprachig · ${fmt(scout.target_clans)} inaktiv oder Mini-Clan · ${fmt(ps.length)} Spieler passen zu euren Einstellungen (${fmt(crit.dpg)} DPG, Clan unter ${fmt(crit.inact)} % aktiv).`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG · Clan unter ${fmt(crit.inact)} % aktiv.`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td><b>${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n">${p.rdpg!=null?`<b>${fmt(p.rdpg)}</b><div class="small note">${fmt(p.rb)} Gef. / ${fmt(p.rdays)} Tage${p.rsrc?' · '+esc(p.rsrc):''}</div>`:'<span class="note">noch keine Daten</span>'}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
@@ -615,3 +607,4 @@ if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set')
 </script>
 </body>
 </html>
+
