@@ -60,7 +60,7 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 
 // ---- tomato.gg (optional, mit API-Key) ----
 const TOMATO = process.env.TOMATO_API_KEY || '';
-let tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoStreak = 0, tomatoUsed = 0, tomatoShown = false, tomatoOff = false;
+let tomatoGap = 1500, tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoStreak = 0, tomatoUsed = 0, tomatoShown = false, tomatoOff = false;
 const tomatoErr = {};
 function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
   if (d > 6) return '…'; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : [];
@@ -69,7 +69,7 @@ function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
 async function tomatoRecent(id) {
   if (!TOMATO || tomatoOff) return null;
   for (let tries = 0; tries < 3; tries++) {
-    const wait = tomatoLast + 1100 - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
+    const wait = tomatoLast + tomatoGap - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
     try {
       const r = await fetch(`https://api.tomato.gg/api/player/recents/eu/${id}?days=30`, { headers: { 'x-api-key': TOMATO } });
       if (r.ok) {
@@ -84,7 +84,9 @@ async function tomatoRecent(id) {
       // 403/429/5xx: meist Abfrage-Limit -> kurz warten und nochmal
       tomatoStreak++;
       if (tomatoStreak >= 40) { tomatoOff = true; console.warn('tomato.gg: zu viele Fehler am Stück, Rest ohne tomato'); return null; }
-      await sleep(tomatoStreak >= 10 ? 60000 : 5000 * (tries + 1));
+      // tomato meldet bei zu vielen Abfragen "Invalid API key" -> Tempo dauerhaft drosseln und Minute abwarten
+      if (r.status === 403 || r.status === 429) tomatoGap = Math.min(6000, tomatoGap + 500);
+      await sleep(tries ? 60000 : 30000);
     } catch (e) { tomatoStreak++; await sleep(3000); }
   }
   tomatoFail++; return null;
@@ -281,7 +283,7 @@ async function main() {
 
   const out = { generated_at: new Date().toISOString(), full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(new URL('../scout.json', import.meta.url), JSON.stringify(out));
-  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed);
+  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed, 'Abstand am Ende ms:', tomatoGap);
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
   console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
