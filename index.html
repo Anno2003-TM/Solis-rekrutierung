@@ -134,7 +134,7 @@ a{color:inherit}
 <section id="msg">
 <div class="card">
 <h2 style="font-size:28px">Anschreiben</h2>
-<p class="note">Vorlage für die Ingame-DM oder Discord. {name} wird durch den Spielernamen ersetzt, {dpg} durch seinen T10-Schaden.</p>
+<p class="note">Vorlage für die Ingame-DM oder Discord. {name} wird durch den Spielernamen ersetzt ({dpg} geht auch noch, falls du den Schaden doch erwähnen willst).</p>
 <div class="grid">
 <div><label for="mname">Spieler</label><input id="mname" list="mlist" placeholder="Name"><datalist id="mlist"></datalist></div>
 <div><label for="mtpl">Vorlage</label><select id="mtpl"></select></div>
@@ -202,15 +202,11 @@ const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100};
 const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
-'Erstkontakt':`Hi {name}! 👋
-Ich bin Offizier bei [SOLX] Solis. Wir suchen aktive Spieler für Bollwerk, Vorstöße und Manöver, und dein Schaden auf den T10-Meta-Panzern ({dpg} DPG) passt richtig gut zu uns.
-
-Was wir bieten: Manöver mit eingespieltem Team, Booster aus dem Bollwerk, regelmäßig Leute zum Zugfahren und eine entspannte Truppe im Discord.
-Was wir uns wünschen: Discord mit Mikro und Lust aufs Clanleben. Real Life geht natürlich immer vor.
-
-Hast du Lust, mal reinzuschauen? Spielzeiten meist 15:00–23:30.`,
-'Kurz (Ingame-Chat)':`Hi {name}, [SOLX] sucht aktive T10-Spieler für Bollwerk & Manöver (deutsch, Discord). Mit {dpg} DPG würdest du gut passen. Interesse? Schreib mir gern!`,
-'Nachfassen':`Hi {name}, ich wollte mich nochmal melden wegen [SOLX]. Falls du noch Interesse hast, komm gern einfach mal auf unseren Discord und fahr ein paar Gefechte mit uns. Kein Stress, falls nicht!`
+'Erstkontakt':`Moin {name},
+bin bei SOLX und hab dich grad gesehen, spielst echt stark. Hast du Bock auf nen Clan? Wir machen abends Bollwerk, Vorstöße und Manöver und quatschen dabei im Discord. Sind ne entspannte Truppe, keiner wird angemacht wenn mal was schiefgeht.
+Wenn du Lust hast schreib einfach zurück, dann kommste mal auf ein paar Gefechte mit.`,
+'Kurz (Ingame-Chat)':`Moin {name}, suchst du zufällig nen Clan? SOLX zockt abends Bollwerk/Vorstöße, deutsch, Discord. Hätt Bock dich mal mitzunehmen 👍`,
+'Nachfassen':`Hey {name}, nochmal kurz wegen SOLX. Falls du noch Lust hast komm einfach mal in den Discord und fahr ne Runde mit. Wenn nicht auch kein Ding 🙂`
 };
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
