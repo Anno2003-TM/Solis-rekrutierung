@@ -14,7 +14,9 @@ const C = {
   minDpgAll: 1500,       // Vorfilter DPG gesamt
   activeDays: 14,        // aktiv = letztes Gefecht vor höchstens X Tagen
   inactivePct: 70,       // Sammel-Grenze: Clans unter X % Aktivität (die Webseite filtert genauer)
-  leaverDays: 30,        // Clan-Verlasser so viele Tage weiter beobachten
+  leaverDays: 60,        // Clan-Verlasser so viele Tage weiter beobachten
+  histClansPerRun: 2500, // so viele deutsche Clans pro Lauf im Clanverlauf auf Austritte prüfen (rotierend)
+  histGapMs: 600,        // Pause zwischen Clanverlauf-Abfragen
   miniClan: 3,           // Clans mit höchstens X Mitgliedern gelten als Mini-Clan
   ownClan: 500163536,
   recentDays: 30,        // Zeitraum für Recent-DPG
@@ -105,6 +107,31 @@ async function main() {
     for (const [cid, ids] of Object.entries(prevMem)) { if (cid === '_info') continue;
       for (const id of ids) if (!memberOf[id] && !leavers[id]) leavers[id] = { from: prevInfo[cid] || { clan_id: +cid }, day: dayNo }; }
   }
+  // Clanverlauf der deutschen Clans (Wargaming-Clanportal) nach Austritten der letzten Wochen durchsuchen
+  mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
+  const CUR = new URL('../data/histcursor.json', import.meta.url);
+  let cursor = existsSync(CUR) ? JSON.parse(readFileSync(CUR, 'utf8')).next || 0 : 0;
+  const order = german.map(c => c.clan_id).sort((a, b) => a - b);
+  if (cursor >= order.length) cursor = 0;
+  const batch = order.slice(cursor, cursor + C.histClansPerRun);
+  const info = Object.fromEntries(german.map(c => [c.clan_id, { clan_id: c.clan_id, tag: c.tag, name: c.name }]));
+  let fails = 0, histOk = 0, histNew = 0;
+  for (const cid of batch) {
+    if (fails >= 5) { console.log('Clanverlauf: zu viele Fehler, breche ab'); break; }
+    await sleep(C.histGapMs);
+    try {
+      const r = await fetch(`https://eu.wargaming.net/clans/wot/${cid}/newsfeed/api/events/?date_until=${encodeURIComponent(new Date().toISOString().replace(/\.\d+Z$/, '+00:00'))}&offset=3600`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+      if (!r.ok) { fails++; continue; }
+      const j = await r.json(); fails = 0; histOk++;
+      for (const ev of j.items || []) {
+        if (ev.type !== 'leave_clan') continue;
+        const d = Math.floor(Date.parse(ev.created_at + 'Z') / 864e5); if (!(dayNo - d <= C.leaverDays)) continue;
+        for (const id of ev.accounts_ids || []) if (!memberOf[id] && !leavers[id]) { leavers[id] = { from: info[cid], day: d }; histNew++; }
+      }
+    } catch { fails++; }
+  }
+  if (!process.env.MAX_PAGES) writeFileSync(CUR, JSON.stringify({ next: cursor + batch.length >= order.length ? 0 : cursor + batch.length }));
+  console.log('Clanverlauf geprüft:', histOk, 'von', batch.length, 'Clans, neue Verlasser:', histNew);
   for (const id of Object.keys(leavers)) if (memberOf[id] || dayNo - leavers[id].day > C.leaverDays) delete leavers[id];
   const lids = Object.keys(leavers); const clanless = [];
   for (const ids of chunks(lids, 100)) {
