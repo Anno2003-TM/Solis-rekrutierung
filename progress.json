@@ -1,1 +1,1 @@
-{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-17T23:26:08.090Z","mode":"full","phase":"Clanverlauf","step":5,"steps":6,"done":28,"total":2500,"phaseSeconds":23,"elapsedSeconds":960,"phaseEtaSeconds":null,"etaSeconds":null,"profiles":{}}
+{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-17T23:28:08.091Z","mode":"full","phase":"Clanverlauf","step":5,"steps":6,"done":186,"total":2500,"phaseSeconds":143,"elapsedSeconds":1080,"phaseEtaSeconds":1780,"etaSeconds":null,"profiles":{}}
