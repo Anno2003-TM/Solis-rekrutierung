@@ -257,7 +257,7 @@ async function main() {
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, tomato:{status:'pending',tries:0,nextAt:0}, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
-      b30, b30src, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
+      b30, b30src, recent_at: hasRecent ? new Date().toISOString() : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
@@ -287,7 +287,11 @@ async function completeTomato(state){
   let previous = null;
   try { if (existsSync(OUT)) previous = JSON.parse(readFileSync(OUT, 'utf8')); }
   catch (e) { console.warn('Vorheriger Scout-Stand nicht lesbar:', e.message); }
-  const previousById = new Map((previous?.candidates || []).map(p => [String(p.id), p]));
+  const previousById = new Map((Array.isArray(previous?.candidates)?previous.candidates:[]).map(p => [String(p.id), p]));
+  // New means absent from the last published, completed candidate snapshot, not never seen before.
+  const comparisonAt=Array.isArray(previous?.candidates)&&Number.isFinite(Date.parse(previous?.generated_at))?previous.generated_at:null;
+  if(comparisonAt)for(const p of found)p.new_since_last=!previousById.has(String(p.id));
+  const newCount=comparisonAt?found.filter(p=>p.new_since_last).length:null;
   if (previous?.stats_scope === STATS_SCOPE && previous?.tank_catalog === tankCatalog && Number.isFinite(Date.parse(previous?.generated_at))) {
     for (const p of found) {
       const old = previousById.get(String(p.id));
@@ -300,7 +304,7 @@ async function completeTomato(state){
     }
   }
   const withRecent=found.filter(x=>x.rdpg!=null).length;
-  const out={...state.info,generated_at:new Date().toISOString(),observed_at:state.created_at,with_recent:withRecent,tomato:coverage,minutes:+(state.info.discovery_minutes+(Date.now()-Date.parse(state.created_at))/60000).toFixed(1),candidates:found};
+  const out={...state.info,generated_at:new Date().toISOString(),observed_at:state.created_at,new_since_previous_at:comparisonAt,new_since_last_count:newCount,with_recent:withRecent,tomato:coverage,minutes:+(state.info.discovery_minutes+(Date.now()-Date.parse(state.created_at))/60000).toFixed(1),candidates:found};
   writeFileSync(OUT,JSON.stringify(out));
   // Save a completion marker rather than letting an older cached queue be restored again.
   state.status='complete';state.completed_at=out.generated_at;checkpoint(state);
