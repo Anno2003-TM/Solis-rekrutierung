@@ -92,7 +92,17 @@ async function main() {
   const t0 = Date.now();
   const pending=readCheckpoint();
   if(pending){console.log('Tomato.gg wird fortgesetzt:',tomatoSummary(pending));liveProgress.mode(pending.info.full_scan);await completeTomato(pending);return;}
-  if(process.env.SCOUT_RETRY_ONLY==='true'){console.log('Keine offene Tomato-Warteschlange.');return 'skipped';}
+  if(process.env.SCOUT_RETRY_ONLY==='true'){
+    // A scheduled retry may replace an older queued push in GitHub's concurrency group.
+    // If no queue was restored but there is unfinished coverage, an old-format result,
+    // or a missed daily scan, start a new discovery instead of silently doing nothing.
+    let prior=null,coverage=null;
+    try{prior=JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8'));}catch{}
+    try{coverage=JSON.parse(readFileSync(STATUS_FILE,'utf8'));}catch{}
+    const fresh=prior?.stats_scope===STATS_SCOPE&&prior?.tomato?.status==='complete'&&Date.now()-Date.parse(prior.generated_at)<24*3600000;
+    if(fresh&&!(Number(coverage?.pending)>0)){console.log('Keine offene Tomato-Warteschlange.');return 'skipped';}
+    console.log('Kein aktueller kompletter Stand oder Zwischenstand vorhanden – Scout startet automatisch neu.');
+  }
   // 1. Meta-Panzer
   phase('Meta-Panzer');
   const t10 = {};
