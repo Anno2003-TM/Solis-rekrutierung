@@ -1,1 +1,1 @@
-{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-18T00:02:08.100Z","mode":"full","phase":"Spieler-Stats","step":6,"steps":6,"done":122,"total":3118,"phaseSeconds":250,"elapsedSeconds":3120,"phaseEtaSeconds":6140,"etaSeconds":6140,"profiles":{}}
+{"version":1,"runId":"50167452943","attempt":"1","status":"running","updatedAt":"2026-12-18T00:04:08.101Z","mode":"full","phase":"Spieler-Stats","step":6,"steps":6,"done":162,"total":3118,"phaseSeconds":370,"elapsedSeconds":3240,"phaseEtaSeconds":6752,"etaSeconds":6752,"profiles":{}}
