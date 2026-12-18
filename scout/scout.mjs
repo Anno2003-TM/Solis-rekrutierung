@@ -5,6 +5,7 @@ import { writeFileSync, readFileSync, existsSync, mkdirSync, renameSync } from '
 import { collectTomato, summary as tomatoSummary, TOMATO_STATE_VERSION } from './tomato.mjs';
 import { createProgress } from './progress.mjs';
 import { createHash } from 'node:crypto';
+import recruitment from './recruitment.js';
 import { HISTORY_DAYS, record, ownMeasurements, useOwnRecent, useOwnThousand, reuseTomato } from './recent.mjs';
 const STATS_SCOPE='all-tier10-v1';
 const liveProgress = createProgress();
@@ -334,7 +335,10 @@ async function completeTomato(state){
   const comparisonAt=Array.isArray(previous?.candidates)&&Number.isFinite(Date.parse(previous?.generated_at))?previous.generated_at:null;
   if(comparisonAt)for(const p of found)p.new_since_last=!previousById.has(String(p.id));
   const newCount=comparisonAt?found.filter(p=>p.new_since_last).length:null;
-  if (previous?.stats_scope === STATS_SCOPE && previous?.tank_catalog === tankCatalog && Number.isFinite(Date.parse(previous?.generated_at))) {
+  const comparable=!!comparisonAt&&previous?.stats_scope===STATS_SCOPE&&!!tankCatalog&&previous?.tank_catalog===tankCatalog;
+  const eligibilityAt=comparable?(Number.isFinite(Date.parse(previous.observed_at))?previous.observed_at:comparisonAt):null;
+  if(eligibilityAt)for(const p of found){const old=previousById.get(String(p.id));if(old)p.previous_eligibility=recruitment.previousEligibility(old);}
+  if (comparable) {
     for (const p of found) {
       const old = previousById.get(String(p.id));
       if (Number.isFinite(p.rdpg) && Number.isFinite(old?.rdpg) &&
@@ -346,7 +350,7 @@ async function completeTomato(state){
     }
   }
   const withRecent=found.filter(x=>x.rdpg!=null).length;
-  const out={...state.info,generated_at:new Date().toISOString(),observed_at:state.created_at,new_since_previous_at:comparisonAt,new_since_last_count:newCount,with_recent:withRecent,tomato:coverage,minutes:+(state.info.discovery_minutes+(Date.now()-Date.parse(state.created_at))/60000).toFixed(1),candidates:found};
+  const out={...state.info,generated_at:new Date().toISOString(),observed_at:state.created_at,new_since_previous_at:comparisonAt,new_since_last_count:newCount,eligibility_comparison_at:eligibilityAt,with_recent:withRecent,tomato:coverage,minutes:+(state.info.discovery_minutes+(Date.now()-Date.parse(state.created_at))/60000).toFixed(1),candidates:found};
   writeFileSync(OUT,JSON.stringify(out));
   // Save a completion marker rather than letting an older cached queue be restored again.
   state.status='complete';state.completed_at=out.generated_at;checkpoint(state);

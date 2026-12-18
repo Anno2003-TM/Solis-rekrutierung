@@ -7,6 +7,7 @@ const CFG={
   sbKey:'sb_publishable_qzIh5qJZnRf9KlB8FFt2dw_eLJ7avux'    // Supabase anon/public key
 };
 /* ============================================== */
+const recruitment=globalThis.SOLXRecruitment;
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
 const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
@@ -287,8 +288,8 @@ function renderResults(){
     const{r}=judge(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
-      <div><h3 style="font-size:26px">${detailButton(p,"results")} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
-      <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
+      <div><h3 style="font-size:26px">${detailButton(p,"results")} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':inC.reserved_by?' (reserviert für <span class="recruiter-name">'+esc(inC.reserved_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
+      <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inList?(reservedActions(p)||`<button class="btn alt" disabled>Auf der Liste</button>`):`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
        <div><div class="note">Gefechte auf T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate auf T10: ${fmt(p.mwr,1)} %</div></div>
@@ -333,9 +334,9 @@ function candidateMsg(t,error=false){
   const active=document.querySelector('section.on')?.id,el=active==='scout'?$('saction'):active==='check'?$('caction'):null;
   if(el){el.textContent=t;el.hidden=!t;el.classList.toggle('bad',error)}
 }
-async function workflowRequest(path,method='GET',body){
+async function workflowRequest(path,method='GET',body,signal){
   const key=$('ckey').value.trim();if(!key)throw new Error('Clan-Passwort fehlt.');
-  const response=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/'+path,{method,cache:'no-store',headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(CFG.sbUrl.replace(/\/$/,'')+'/rest/v1/'+path,{method,cache:'no-store',signal,headers:{apikey:CFG.sbKey,...(CFG.sbKey.startsWith('eyJ')?{Authorization:'Bearer '+CFG.sbKey}:{}),'Content-Type':'application/json','x-clan-key':key},body:body?JSON.stringify(body):undefined});
   if(!response.ok)throw new Error('Datenbankoperation nicht möglich. Bitte Liste neu laden oder Datenbank-Erweiterung prüfen.');
   const raw=await response.text();return raw.trim()?JSON.parse(raw):null;
 }
@@ -367,9 +368,18 @@ async function addCand(p,status='Neu'){
   p=recentView(p);
   {const old=cands.find(c=>c.id===p.id);
    if(old&&isRevisit(old)){const by=me();if(!by){candidateMsg('Bitte zuerst unter „Einstellungen“ deinen WoT-Namen eintragen.',true);return false}
+     // The deployed guard preserves prior contacts. A revisit must not silently erase ownership.
+     if(old.contacted_by&&!sameNick(old.contacted_by,by)){candidateMsg('Wiedervorlage: Der bisherige Kontakt ist '+old.contacted_by+' zugeordnet. Dieser Rekrutierer kann ihn erneut öffnen.',true);return false}
      const assign=status==='Angeschrieben',now=new Date().toISOString(),prevStatus=old.status;
-     Object.assign(old,{status,updated_at:now,contacted_by:assign?by:null,contacted_at:assign?now:null,reserved_by:null,note:((old.note||'')+(old.note?'\n':'')+'Wiedervorlage: vorher „'+prevStatus+'“').slice(0,2000)});
-     persist();await saveCand(old);candidateMsg(p.name+' ist wieder auf der Liste (vorher „'+prevStatus+'“).');return true}
+     const patch={status,updated_by:by,contacted_by:old.contacted_by||(assign?by:null),contacted_at:old.contacted_at||(assign?now:null),note:((old.note||'')+(old.note?'\n':'')+'Wiedervorlage: vorher „'+prevStatus+'“').slice(0,2000)};
+     try{
+       let saved={...old,...patch,updated_at:now,reserved_by:null,reserved_at:null};
+       if(SHARED){if(!old.updated_at)throw new Error('Bitte Kandidatenliste neu laden.');
+         const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(old.id)+'&status=eq.'+encodeURIComponent(prevStatus)+'&updated_at=eq.'+encodeURIComponent(old.updated_at),patch,'return=representation');
+         if(!Array.isArray(rows)||!rows.length){await syncList();throw new Error('Wiedervorlage wurde inzwischen geändert. Bitte neu prüfen.')}saved=fromRow(rows[0]);}
+       upsertCandidateState(saved);candidateMsg(p.name+' ist wieder auf der Liste (vorher „'+prevStatus+'“).');return {candidate:saved,inserted:false};
+     }catch(e){candidateMsg(e.message,true);return false}
+   }
    if(old){candidateMsg(`${p.name} ist bereits auf der Kandidatenliste.`);return false}}
   if(pendingAdds.has(p.id))return false;
   const by=me(),assign=status==='Angeschrieben';
@@ -573,9 +583,8 @@ async function readRecruitmentCompatibility(){
   }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
 }
 function draftBtn(p,source){
-  const entry=cands.find(c=>String(c.id)===String(p.id));if(entry?.reserved_by&&!sameNick(entry.reserved_by,me()))return '';
-  if(p.status==='Aussortiert'||p.status==='Abgelehnt'||p.status==='Kein Interesse'||p.status==='Aufgenommen')return '';
-  return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Privatchat öffnen und passenden Text einsetzen – kein Versand">In WoT öffnen</button>`;
+  const entry=cands.find(c=>String(c.id)===String(p.id));if(isRevisit(entry))return '<button class="btn alt" disabled title="Wiedervorlage: Kandidatenstatus zuerst in der Liste wieder öffnen">In WoT öffnen</button>';if(recruitment.blocked(entry||p,me())||isSolxMember(p))return '';
+  return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Spieler für dich reservieren und ungesendeten Chatentwurf in WoT öffnen">In WoT öffnen</button>`;
 }
 function draftUri(p,text){
   if(!p||!Number.isInteger(Number(p.id))||Number(p.id)<=0||Number(p.id)>2147483647||!(/^[A-Za-z0-9_-]{2,24}$/).test(String(p.name)))throw new Error('Bitte einen eindeutig bekannten WoT-Spieler auswählen.');
@@ -583,41 +592,91 @@ function draftUri(p,text){
   if(!draft||draft.length>512||/[\x00-\x1f\x7f-\x9f]/.test(draft))throw new Error('Der Text muss 1 bis 512 Zeichen lang sein. Bitte unter Nachricht die Vorlage kürzen.');
   return 'solx-draft://open?account='+encodeURIComponent(p.id)+'&name='+encodeURIComponent(p.name)+'&text='+encodeURIComponent(draft);
 }
-async function openScoutDraft(p,text){
-  if(isSolxMember(p)){candidateMsg('Dieser Spieler ist bereits bei SOLX.',true);renderScout();return}
-  if(!SHARED){openDraft(p,text);return}
-  if(!listLoaded||!workflowReady||!me()){candidateMsg('Die gemeinsame Kandidatenliste ist noch nicht bestätigt. Bitte Clan-Passwort und WoT-Namen prüfen.',true);syncScoutWorkflow(true);return}
-  // Recheck the single account before navigating to the external WoT protocol.
-  // Abort rather than open an unchecked/stale draft if the database is unavailable.
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2500);
-  try{
-    const rows=await sb('GET','?id=eq.'+encodeURIComponent(p.id)+'&select=id,status,reserved_by,contacted_by,updated_at,contacted_at',null,undefined,controller.signal);
-    if(!Array.isArray(rows))throw new Error('Kandidatenstatus nicht bestätigt. Bitte erneut versuchen.');
-    const entry=rows[0];
-    if(!isRevisit(entry)&&(blockedInScout(entry,me())||['Aussortiert','Aufgenommen'].includes(entry?.status))){
-      candidateMsg('Dieser Spieler ist inzwischen einem anderen Rekrutierer zugeordnet oder wurde aussortiert.',true);
-      syncScoutWorkflow(true);return;
-    }
-    if(!$('scout').classList.contains('on'))return;
-    openDraft(p,text);
-  }catch(e){candidateMsg('Kandidatenstatus konnte nicht geprüft werden. Bitte erneut versuchen.',true)}finally{clearTimeout(timeout)}
+
+const draftPending=new Set();
+function draftNotice(text,error=false){candidateMsg(text,error);$('mst').textContent=text;$('mst').classList.toggle('bad',error)}
+function refreshDraftViews(){
+  if($('scout').classList.contains('on'))renderScout();
+  else if($('list').classList.contains('on'))renderList();
+  else if($('check').classList.contains('on'))renderResults();
 }
-function openDraft(p,text){
+function reservationCandidate(p,actor){
+  const n=recentView(p),stamp=new Date().toISOString();
+  return {...n,clanAct:clanOf(n),status:'Neu',note:'',added:Date.now(),added_by:actor,updated_by:actor,updated_at:stamp,contacted_by:null,contacted_at:null,reserved_by:actor,reserved_at:stamp};
+}
+async function openReservedDraft(p,text){
+  const id=String(p?.id),actor=me(),origin=document.querySelector('section.on')?.id;
+  if(draftPending.has(id))return;
+  let uri;
   try{
-    const entry=cands.find(c=>String(c.id)===String(p.id));if(entry?.reserved_by&&!sameNick(entry.reserved_by,me()))throw new Error('Dieser Kandidat ist für '+entry.reserved_by+' reserviert.');
-    const uri=draftUri(p,text);
-    candidateMsg('WoT-Chat wird geöffnet. Empfänger und Entwurf prüfen, anschließend selbst Enter drücken.');
-    $('mst').textContent='WoT-Chat wird geöffnet. Bitte den Entwurf prüfen und selbst senden.';
+    uri=draftUri(p,text); // validate text and recipient before reserving
+    if(isSolxMember(p))throw new Error('Dieser Spieler ist bereits bei SOLX.');
+    if(!/^[A-Za-z0-9_-]{2,24}$/.test(actor))throw new Error('Bitte zuerst einen gültigen WoT-Namen hinterlegen.');
+    if(SHARED&&!$('ckey').value.trim())throw new Error('Bitte zuerst das Clan-Passwort hinterlegen.');
+  }catch(e){draftNotice(e.message,true);return;}
+  draftPending.add(id);
+  const local=()=>cands.find(c=>String(c.id)===id),known=!!local(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+  const ensureActor=()=>{if(!sameNick(me(),actor))throw new Error('Dein Rekrutierungsprofil wurde geändert. Bitte erneut versuchen.')};
+  const normalize=(rows,allowEmpty=false)=>{if(rows===null&&allowEmpty)return null;if(!Array.isArray(rows))throw new Error('Reservierungsstatus nicht bestätigt. Bitte erneut versuchen.');return rows[0]?fromRow(rows[0]):null};
+  const read=async()=>{ensureActor();return SHARED?normalize(await sb('GET','?id=eq.'+encodeURIComponent(id)+'&select=*',null,undefined,controller.signal)):local()||null};
+  const insert=async()=>{
+    ensureActor();
+    const c=reservationCandidate(p,actor);
+    if(!SHARED){if(local())return null;return c;}
+    const row={...toRow(c),reserved_by:actor,reserved_at:c.reserved_at};
+    // Insert and reserve atomically. Ignore duplicate IDs; never overwrite another contact.
+    return normalize(await sb('POST','?on_conflict=id',[row],'resolution=ignore-duplicates,return=representation',controller.signal),true);
+  };
+  const reserve=async()=>{
+    ensureActor();
+    if(SHARED)return normalize(await workflowRequest('rpc/solx_reserve_candidate','POST',{p_id:Number(id),p_actor:actor,p_release:false},controller.signal),true);
+    const c=local();return c&&c.status==='Neu'&&!c.reserved_by&&!c.contacted_by?{...c,reserved_by:actor,reserved_at:new Date().toISOString(),updated_by:actor}:null;
+  };
+  try{
+    const result=await recruitment.reserveForDraft({actor,known,read,insert,reserve,onObserved:upsertCandidateState});
+    ensureActor();
+    const msg=result.status==='reserved'?'Für dich reserviert. WoT-Chat wird geöffnet. Empfänger und Text prüfen, selbst Enter drücken und danach als angeschrieben markieren.':'Bereits dein Kontakt. Entwurf prüfen und selbst Enter drücken.';
+    if(document.querySelector('section.on')?.id!==origin){draftNotice(result.status==='reserved'?'Für dich reserviert – in der Kandidatenliste kannst du den Entwurf erneut öffnen.':'Kontakt bestätigt. Öffne den Entwurf erneut.');refreshDraftViews();return;}
+    draftNotice(msg);
+    // Browser protocol handoff only after the explicit click AND confirmed ownership, never send.
     window.location.href=uri;
-  }catch(e){candidateMsg(e.message,true);$('mst').textContent=e.message;}
+    refreshDraftViews();
+  }catch(e){
+    draftNotice(controller.signal.aborted?'Reservierung nicht rechtzeitig bestätigt. Bitte erneut klicken; eine bereits gespeicherte Reservierung bleibt bei dir.':e.message,true);
+    refreshDraftViews();
+    if(SHARED)syncScoutWorkflow(true);
+  }finally{clearTimeout(timeout);draftPending.delete(id);}
+}
+function reservedActions(p){
+  const entry=cands.find(c=>String(c.id)===String(p.id));
+  if(!recruitment.ownsReservation(entry,me()))return '';
+  return '<button class="btn alt scout-contact" data-reserved-action="claim" data-reserved-id="'+esc(p.id)+'" title="Erst nach dem manuellen Senden">Angeschrieben</button><button class="btn alt" data-reserved-action="release" data-reserved-id="'+esc(p.id)+'">Freigeben</button>';
+}
+const reservationActionsPending=new Set();
+async function finishDraftReservation(id,release){
+  if(reservationActionsPending.has(id))return;
+  reservationActionsPending.add(id);
+  const actor=me(),entry=cands.find(c=>String(c.id)===id);
+  try{
+    if(!recruitment.ownsReservation(entry,actor))throw new Error('Diese Reservierung gehört nicht mehr dir.');
+    let c;
+    if(SHARED){
+      const rows=release?await workflowRequest('rpc/solx_reserve_candidate','POST',{p_id:Number(id),p_actor:actor,p_release:true}):await workflowRequest('rpc/solx_claim_candidate','POST',{p_id:Number(id),p_actor:actor,p_status:'Neu',p_force_status:true});
+      if(!Array.isArray(rows)||!rows.length){await syncList();throw new Error('Der Kandidat wurde inzwischen geändert. Bitte neu prüfen.')}
+      c=fromRow(rows[0]);
+    }else c={...entry,status:release?'Neu':'Angeschrieben',reserved_by:null,reserved_at:null,contacted_by:release?null:actor,contacted_at:release?null:new Date().toISOString(),updated_by:actor,updated_at:new Date().toISOString()};
+    upsertCandidateState(c);
+    candidateMsg(release?'Reservierung freigegeben. Der Spieler bleibt unzugeordnet in der Kandidatenliste.':c.name+' wurde als angeschrieben von '+actor+' gespeichert.');
+  }catch(e){candidateMsg(e.message,true)}
+  finally{reservationActionsPending.delete(id);refreshDraftViews();}
 }
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted)return;
+  const action=e.target.closest('[data-reserved-action]');if(action&&e.isTrusted){if(action.disabled)return;action.disabled=true;finishDraftReservation(action.dataset.reservedId,action.dataset.reservedAction==='release').finally(()=>{action.disabled=false});return;}
+  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted||b.disabled)return;
   const source=b.dataset.wotSource==='results'?last:b.dataset.wotSource==='list'?cands:(scout?.candidates||[]);
   const p=source.find(x=>String(x.id)===b.dataset.wotDraft);
   if(!p||!Object.prototype.hasOwnProperty.call(p,'clan')){candidateMsg('Clanzugehörigkeit nicht bekannt. Bitte Spieler neu prüfen.',true);return;}
-  if(b.dataset.wotSource==='scout'){if(b.disabled)return;b.disabled=true;openScoutDraft(p,textFor(p,templateFor(p))).finally(()=>{b.disabled=false});return}
-  openDraft(p,textFor(p,templateFor(p)));
+  b.disabled=true;openReservedDraft(p,textFor(p,templateFor(p))).finally(()=>{b.disabled=false;});
 });
 function knownPlayers(){return [...last,...(scout?.candidates||[]),...cands]}
 function knownPlayer(n){return knownPlayers().find(p=>String(p.name).toLowerCase()===String(n).trim().toLowerCase())}
@@ -652,7 +711,8 @@ $('mopen-wot').onclick=e=>{
   if(!e.isTrusted)return;
   const p=knownPlayer($('mname').value);
   if(!p){$('mst').textContent='Bitte einen bekannten Spieler auswählen oder zuerst den Spieler prüfen.';return;}
-  openDraft(p,$('mprev').textContent);
+  if($('mopen-wot').disabled)return;$('mopen-wot').disabled=true;
+  openReservedDraft(p,$('mprev').textContent).finally(()=>{$('mopen-wot').disabled=false});
 };
 
 
@@ -729,7 +789,7 @@ async function syncScoutWorkflow(force=false){
       if($('scout').classList.contains('on')&&before!==scoutFingerprint(cands))renderScout();
     }
     scoutEventCursor=marker;warning.hidden=true;
-  }catch(e){warning.textContent='Live-Abgleich derzeit nicht erreichbar. Vor dem Chatöffnen wird der Kandidatenstatus erneut geprüft.';warning.hidden=false}
+  }catch(e){warning.textContent='Live-Abgleich derzeit nicht erreichbar. Vor dem Chatöffnen wird die Reservierung in der Datenbank bestätigt.';warning.hidden=false}
   finally{scoutSyncBusy=false}
 }
 setInterval(()=>syncScoutWorkflow(),3000);
@@ -805,24 +865,25 @@ function renderScout(){
   const newScope=scout.stats_scope===T10_SCOPE;
   $('stable').querySelector('th[data-s="rdpg"]').textContent=newScope?'T10-DPG recent':'Meta-DPG recent (alt)';
   $('stable').querySelector('th[data-s="mdpg"]').textContent=newScope?'T10-DPG gesamt':'Meta-DPG gesamt (alt)';
-  const revisitBy=new Map(cands.filter(isRevisit).map(c=>[c.id,c]));
-  const known=new Set(cands.filter(c=>!revisitBy.has(c.id)).map(c=>c.id)),out=new Set(cands.filter(c=>!revisitBy.has(c.id)&&(['Aussortiert','Aufgenommen'].includes(c.status)||blockedInScout(c,me()))).map(c=>c.id)),hide=$('shide').checked;
-  const poach=scoutMode==='poach',isPoach=p=>p.why==='aktiver Clan';
-  const okClan=p=>poach?isPoach(p):!isPoach(p)&&(!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact));
+  const revisitBy=new Map(cands.filter(isRevisit).map(c=>[String(c.id),c]));
+  const known=new Set(cands.filter(c=>!revisitBy.has(String(c.id))).map(c=>String(c.id))),out=new Set(cands.filter(c=>!revisitBy.has(String(c.id))&&recruitment.blocked(c,me())).map(c=>String(c.id))),ownReserved=new Set(cands.filter(c=>recruitment.ownsReservation(c,me())).map(c=>String(c.id))),hide=$('shide').checked;
+  const listedVisible=p=>!isSolxMember(p)&&!out.has(String(p.id))&&(!hide||!known.has(String(p.id))||ownReserved.has(String(p.id)));
+  const mode=scoutMode==='poach'?'poach':'scout',poach=mode==='poach';
   $('scout-title').textContent=poach?'Abwerben':'Scout-Vorschläge';
   $('scout-sub').textContent=poach?'Starke, aktive Spieler aus aktiven deutschen Clans. Nur für gezieltes Abwerben.':'Aktive Spieler finden, die zu euren Rekrutierungsanforderungen passen.';
   $('stype-wrap').hidden=poach;if(poach)$('stype').value='';
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
   const comparisonAvailable=Number.isFinite(Date.parse(scout.new_since_previous_at));
+  const comparison={available:comparisonAvailable,eligibleAt:Date.parse(scout.eligibility_comparison_at)},checkAt=Date.now();
   const newToggle=$('snew');newToggle.disabled=!comparisonAvailable;if(!comparisonAvailable)newToggle.checked=false;
-  const matching=scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&recentSampleMatches(p,crit.rbmin)&&!isSolxMember(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q))));
-  const newMatching=comparisonAvailable?matching.filter(p=>p.new_since_last===true):[];
+  const matching=scout.candidates.filter(p=>recruitment.eligible(p,mode,crit,checkAt)&&listedVisible(p)&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q))));
+  const newById=new Map();if(comparisonAvailable)for(const p of matching){const hit=recruitment.newMatch(p,mode,crit,comparison,checkAt);if(hit)newById.set(String(p.id),hit);}
+  const newMatching=matching.filter(p=>newById.has(String(p.id)));
   $('snew-label').textContent='Neu seit letztem Lauf'+(comparisonAvailable?' ('+fmt(newMatching.length)+')':'');
-  newToggle.title=comparisonAvailable?'Spieler, die im vorherigen veröffentlichten Scout-Ergebnis fehlten.':'Der Vergleich wird ab dem nächsten vollständigen Scout-Lauf verfügbar.';
+  newToggle.title=comparisonAvailable?'Neue Scout-Treffer und Spieler, die erstmals seit dem vorherigen Lauf deine gleichen Anforderungen erfüllen.':'Der Vergleich wird ab dem nächsten vollständigen Scout-Lauf verfügbar.';
   const ps=sortRows(newToggle.checked?newMatching:matching,sortS);
   markSort('stable',sortS);
-  {const base=p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&recentSampleMatches(p,crit.rbmin)&&!isSolxMember(p)&&!out.has(p.id)&&(!hide||!known.has(p.id));
-   const nN=scout.candidates.filter(p=>base(p)&&!isPoach(p)&&(!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact))).length,nP=scout.candidates.filter(p=>base(p)&&isPoach(p)).length;
+  {const nN=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'scout',crit,checkAt)).length,nP=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'poach',crit,checkAt)).length;
    $('scnt').textContent=nN?fmt(nN):'';$('pcnt').textContent=nP?fmt(nP):'';}
   $('metric-matching').textContent=scout.missing?'–':fmt(ps.length);
   $('metric-scanned-label').textContent=scout.full_scan===false?'Clans in Schnellsuche':'Durchsuchte Clans';
@@ -831,12 +892,12 @@ function renderScout(){
   $('metric-target').textContent=fmt(scout.target_clans);
   $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':''}`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':!Number.isFinite(comparison.eligibleAt)?' · Neu-passend-Vergleich ab dem nächsten aktualisierten Scout-Lauf.':''}`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${comparisonAvailable&&p.new_since_last===true?'<span class="scout-new-badge" title="Nicht im letzten abgeschlossenen Scout-Ergebnis">Neu</span> ':''}${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(p.id)?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(p.id).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
+   <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
-   <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${known.has(p.id)?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
+   <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${ownReserved.has(String(p.id))?reservedActions(p):known.has(String(p.id))?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   drawColumnPicker('stable',scoutMode==='poach'?'poach':'scout');applyColumns('stable',scoutMode==='poach'?'poach':'scout');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
