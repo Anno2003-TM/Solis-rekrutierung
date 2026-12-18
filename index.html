@@ -52,16 +52,16 @@
     <div class="filter-row">
       <label>Spieler oder Clan suchen<input id="sq" type="search" placeholder="Name oder Clan-Tag" aria-label="Suchen"></label>
       <label>Clanstatus<select id="stype" aria-label="Art"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select></label>
-      <label>Sortierung<select id="ssort" aria-label="Sortierung"><option value="rdpg" selected>Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></label>
-      <label class="recent-sample-filter">Recent-Gefechte min.<input type="number" id="sminrb" min="0" step="5" value="0" title="0 = kein Mindestwert; bei einem Wert werden Spieler ohne Recent-Daten ausgeblendet" aria-label="Mindestzahl an Recent-Meta-Gefechten"></label>
+      <label>Sortierung<select id="ssort" aria-label="Sortierung"><option value="rdpg" selected>Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste T10-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></label>
+      <label class="recent-sample-filter">Recent-Gefechte min.<input type="number" id="sminrb" min="0" step="5" value="0" title="0 = kein Mindestwert; bei einem Wert werden Spieler ohne Recent-Daten ausgeblendet" aria-label="Mindestzahl an Recent-T10-Gefechten"></label>
       <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
     </div>
-    <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
+    <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Alle Tier-X-Panzer (auch selten gespielte, Belohnungs- und Sammlerfahrzeuge) zählen gewichtet nach Gefechten. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
     <p class="note bad" id="scout-sync-note" aria-live="polite" hidden></p>
     <p class="note" id="saction" aria-live="polite" hidden></p>
     <div class="scout-undo" id="scout-undo" hidden><span id="scout-undo-label" aria-live="polite"></span><button type="button" class="btn alt" id="scout-undo-button">Rückgängig</button></div>
   </div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th class="scout-action-heading" aria-label="Aktionen">Aktionen</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg" aria-sort="descending">T10-DPG recent</th><th data-s="mdpg">T10-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th class="scout-action-heading" aria-label="Aktionen">Aktionen</th></tr></thead><tbody></tbody></table></div>
   <p class="table-empty" id="scout-empty" hidden>Keine passenden Spieler für diese Filter.</p>
 </div>
 </section>
@@ -102,7 +102,7 @@
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
 <div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option><optgroup id="recruiter-options" label="Nach Rekrutierer"></optgroup></select></label><label class="checkline member-filter"><input type="checkbox" id="joined-only"> Bereits bei SOLX</label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p><p class="note" id="solx-roster-status" aria-live="polite"></p></div>
-<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">T10-DPG recent</th><th data-s="mdpg">T10-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
@@ -140,7 +140,7 @@
 </section>
 
 <section id="set" role="tabpanel" aria-labelledby="tab-set">
-<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Einstellungen</h2><p>Dein Profil, Rekrutierungsanforderungen und die T10-Meta-Auswahl anpassen.</p></div></div>
+<div class="page-head"><div><span class="title-accent" aria-hidden="true"></span><h2>Einstellungen</h2><p>Dein Profil und die Rekrutierungsanforderungen anpassen.</p></div></div>
 <div class="card identity-card">
 <h2>Dein Profil</h2>
 <div class="grid">
@@ -159,8 +159,8 @@
 <div class="card">
 <h2 style="font-size:28px">Eure Anforderungen</h2>
 <div class="grid">
-<div><label for="c_dpg">Mindest-DPG auf T10-Meta-Panzern</label><input id="c_dpg" type="number" step="50"></div>
-<div><label for="c_t10b">Mindest-Gefechte auf T10-Meta-Panzern</label><input id="c_t10b" type="number" step="10"></div>
+<div><label for="c_dpg">Mindest-DPG auf Tier-X-Panzern</label><input id="c_dpg" type="number" step="50"></div>
+<div><label for="c_t10b">Mindest-Gefechte auf Tier-X-Panzern</label><input id="c_t10b" type="number" step="10"></div>
 <div><label for="c_wr">Mindest-Siegrate gesamt (%)</label><input id="c_wr" type="number" step="0.5"></div>
 <div><label for="c_days">Max. Tage seit letztem Gefecht</label><input id="c_days" type="number"></div>
 <div><label for="c_b30">Mindest-Gefechte in den letzten 30 Tagen (Vorschläge)</label><input id="c_b30" type="number" step="10"></div>
@@ -169,12 +169,12 @@
 <div><label for="c_lang">Sprache</label><select id="c_lang"><option value="de">Deutsch (in der Liste abhaken)</option><option value="">egal</option></select></div>
 </div>
 <div class="row"><button class="btn alt" id="cdef">Standard (laut Clanprofil)</button><span class="note" id="setst" aria-live="polite"></span></div>
-<p class="note">Hinweise: Der Meta-DPG ist der Schnitt über alle Gefechte des Kontos auf den unten angehakten Panzern (nur Panzer mit mindestens 20 Gefechten zählen), nicht nur der letzten Wochen. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
+<p class="note">Hinweise: Der T10-DPG ist der nach Gefechten gewichtete Durchschnitt über sämtliche Tier-X-Panzer. Gesamtwerte und Recent-Werte werden getrennt ausgewertet. Für die Spielerbewertung bleibt eure Mindestanzahl an Gefechten maßgeblich. Für aktuelle Werte und WN8 verlinkt jede Zeile auf tomato.gg. Die Sprache liefert Wargaming nicht mehr mit. Ob jemand Deutsch spricht, klärt ihr im Gespräch und hakt es in der Kandidatenliste ab.</p>
 </div>
 <div class="card">
-<h2 style="font-size:28px">T10-Meta-Panzer</h2>
-<p class="note">Nur Gefechte auf diesen Panzern zählen für den Meta-DPG. Vorausgewählt ist ein Startvorschlag, passe ihn an eure Bollwerk- und Manöver-Aufstellung an.</p>
-<div class="row"><button class="btn alt" id="mload">Panzerliste laden</button><button class="btn alt" id="mdef">Vorschlag wiederherstellen</button><span class="note" id="metast" aria-live="polite"></span></div>
+<h2 style="font-size:28px">Alle Tier-X-Panzer</h2>
+<p class="note">Alle Tier-X-Fahrzeuge werden automatisch aus der Wargaming-Fahrzeugdatenbank übernommen. Neu hinzugefügte Panzer zählen beim nächsten Katalogabgleich ebenfalls. Tier IX und XI zählen nicht.</p>
+<div class="row"><button class="btn alt" id="mload">Panzerliste aktualisieren</button><span class="note" id="metast" aria-live="polite"></span></div>
 <div id="metagrid" class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:4px 14px"></div>
 </div>
 <div class="row"><button class="btn" id="saveall2">Speichern</button></div>
@@ -194,8 +194,7 @@ const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
 const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
 const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
-const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
-const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const T10_SCOPE='all-tier10-v1', LEGACY_SCOPE='old-meta-v1';
 const TPL={
 'Im Clan':`Moin, kurze Frage: ist bei dir im Clan grad noch richtig was los?
 Bei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.
@@ -224,24 +223,37 @@ const roleTxt=r=>r?esc(ROLES[r]||r.replace(/_/g,' ')):'';
 let sortS={k:'rdpg',dir:-1},sortC={k:'rdpg',dir:-1};
 let recentScoutIndex=new Map();
 const hasRecent=p=>p?.rdpg!=null&&String(p.rdpg).trim()!==''&&Number.isFinite(Number(p.rdpg))&&Number(p.rdpg)>=0;
+const recentScope=p=>p?.recent_scope||p?.stats_scope||LEGACY_SCOPE;
+const recentRank=p=>!hasRecent(p)?0:recentScope(p)===T10_SCOPE?2:1;
+function allTier10View(p){
+  const rs=hasRecent(p)?recentScope(p):p.recent_scope;
+  const n={...p,...(rs?{recent_scope:rs}:{})};
+  // Legacy rows already contain lifetime all-T10 totals from WG, independently of their Meta subset.
+  if(p.stats_scope!==T10_SCOPE&&p.t10b!=null&&Number.isFinite(Number(p.t10b))&&Number(p.t10b)>=0&&(p.t10dpg!=null&&Number.isFinite(Number(p.t10dpg))||Number(p.t10b)===0)){
+    n.stats_scope=T10_SCOPE;n.mb=Number(p.t10b);n.mdpg=n.mb?Number(p.t10dpg):null;n.mwr=null;
+  }
+  return n;
+}
 const sval=(p,k)=>k==='rdpg'?(hasRecent(p)?Number(p.rdpg):-1):k==='last'?(p.last||0):k==='name'?p.name.toLowerCase():k==='clan'?(p.clan?.tag||'~'+(p.prev?.tag||'')).toLowerCase():k==='status'?STATUS.indexOf(p.status):k==='contacted_by'?(p.contacted_by||'~').toLowerCase():(p[k]??-1);
-function sortRows(a,s){return [...a].sort((x,y)=>{if(s.k==='rdpg'&&hasRecent(x)!==hasRecent(y))return hasRecent(x)?-1:1;const u=sval(x,s.k),v=sval(y,s.k);return (u<v?-1:u>v?1:0)*s.dir||String(x.name||'').localeCompare(String(y.name||''),'de')})}
+function sortRows(a,s){return [...a].sort((x,y)=>{if(s.k==='rdpg'&&recentRank(x)!==recentRank(y))return recentRank(y)-recentRank(x);const u=sval(x,s.k),v=sval(y,s.k);return (u<v?-1:u>v?1:0)*s.dir||String(x.name||'').localeCompare(String(y.name||''),'de')})}
 function markSort(id,s){document.querySelectorAll('#'+id+' th[data-s]').forEach(th=>{const active=th.dataset.s===s.k;th.classList.toggle('asc',active&&s.dir>0);th.classList.toggle('desc',active&&s.dir<0);th.setAttribute('aria-sort',active?(s.dir>0?'ascending':'descending'):'none')})}
 function recentView(p){
+  p=allTier10View(p);
   const scoutValue=recentScoutIndex.get(String(p.id));
   if(!hasRecent(scoutValue))return p;
-  if(hasRecent(p)&&p.recent_at&&scoutValue.recent_at&&Date.parse(p.recent_at)>Date.parse(scoutValue.recent_at))return p;
-  return {...p,rdpg:scoutValue.rdpg,rb:scoutValue.rb,rdays:scoutValue.rdays,rwr:scoutValue.rwr,rsrc:scoutValue.rsrc,recent_at:scoutValue.recent_at,rtrend:scoutValue.rtrend,rprevious:scoutValue.rprevious,rprevious_at:scoutValue.rprevious_at};
+  if(recentRank(p)>recentRank(scoutValue))return p;
+  if(recentRank(p)===recentRank(scoutValue)&&p.recent_at&&scoutValue.recent_at&&Date.parse(p.recent_at)>Date.parse(scoutValue.recent_at))return p;
+  return {...p,recent_scope:recentScope(scoutValue),rdpg:scoutValue.rdpg,rb:scoutValue.rb,rdays:scoutValue.rdays,rwr:scoutValue.rwr,rsrc:scoutValue.rsrc,recent_at:scoutValue.recent_at,rtrend:scoutValue.rtrend,rprevious:scoutValue.rprevious,rprevious_at:scoutValue.rprevious_at};
 }
 function trendBadge(p){
-  if(!Number.isFinite(p.rtrend)||!Number.isFinite(p.rprevious)||!Number.isFinite(Date.parse(p.rprevious_at))||Number(p.rdpg)-p.rprevious!==p.rtrend)return '';
+  if(recentScope(p)!==T10_SCOPE||!Number.isFinite(p.rtrend)||!Number.isFinite(p.rprevious)||!Number.isFinite(Date.parse(p.rprevious_at))||Number(p.rdpg)-p.rprevious!==p.rtrend)return '';
   const n=p.rtrend, direction=n>0?'up':n<0?'down':'flat', delta=(n>0?'+':'')+fmt(n);
   const title='Gegenüber '+new Date(p.rprevious_at).toLocaleDateString('de-DE')+': '+fmt(p.rprevious)+' → '+fmt(Number(p.rdpg))+' DPG ('+delta+')';
   return '<span class="dpg-trend '+direction+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+(n>0?'↑':n<0?'↓':'→')+' '+esc(delta)+'</span>';
 }
 function recentCell(p,showDate=false){
   if(!hasRecent(p))return '<span class="note">Keine Recent-Daten</span>';
-  const details=[];if(p.rb!=null)details.push(fmt(p.rb)+' Gef.');if(p.rdays!=null)details.push(fmt(p.rdays)+' Tage');if(p.rsrc)details.push(p.rsrc);
+  const details=[];if(recentScope(p)!==T10_SCOPE)details.push('Alte Meta-Auswahl');if(p.rb!=null)details.push(fmt(p.rb)+' Gef.');if(p.rdays!=null)details.push(fmt(p.rdays)+' Tage');if(p.rsrc)details.push(p.rsrc);
   const date=showDate?(p.recent_at&&Number.isFinite(Date.parse(p.recent_at))?'Stand '+new Date(p.recent_at).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'Gespeicherter Wert'):'';
   return '<b>'+fmt(Number(p.rdpg))+'</b>'+trendBadge(p)+(details.length?'<div class="small note">'+esc(details.join(' · '))+'</div>':'')+(date?'<div class="small note">'+esc(date)+'</div>':'');
 }
@@ -278,16 +290,18 @@ async function api(path,params){
   }
   throw new Error('API-Limit erreicht, bitte kurz warten.');
 }
-async function t10Ids(){
-  const c=load('t10',null);
-  if(c&&Date.now()-c.at<7*864e5)return c.v;
+async function t10Ids(force=false){
+  const c=load('t10-all-v1',null);
+  if(!force&&c&&Date.now()-c.at<864e5&&Object.keys(c.v||{}).length)return c.v;
   const v={};let p=1,tot=1;
-  do{const j=await api('encyclopedia/vehicles/',{tier:10,fields:'short_name,name',page_no:p,limit:100});
-    for(const[k,x]of Object.entries(j.data||{}))v[k]=x.short_name||x.name;tot=j.meta?.page_total||1;p++}while(p<=tot);
-  save('t10',{at:Date.now(),v});return v;
+  do{const j=await api('encyclopedia/vehicles/',{tier:10,fields:'short_name,name,tier',page_no:p,limit:100});
+    const pages=Number(j.meta?.page_total);
+    if(!Number.isInteger(pages)||pages<p||!Object.keys(j.data||{}).length)throw new Error('Unvollständiger T10-Fahrzeugkatalog.');
+    for(const[k,x]of Object.entries(j.data))if(Number(x?.tier)===10&&(x.short_name||x.name))v[k]=x.short_name||x.name;
+    tot=pages;p++}while(p<=tot);
+  if(!Object.keys(v).length)throw new Error('Keine Tier-X-Fahrzeuge gefunden.');
+  save('t10-all-v1',{at:Date.now(),v});return v;
 }
-function metaDefault(t10){const want=META_DEF.map(norm);return Object.keys(t10).filter(id=>want.includes(norm(t10[id])))}
-async function metaSet(){const t10=await t10Ids();const s=load('meta',null);return{t10,meta:new Set((s||metaDefault(t10)).map(String))}}
 async function resolveNames(names){
   const ids={};
   for(let i=0;i<names.length;i+=100){
@@ -354,7 +368,7 @@ async function clanActivity(clanIds){
 }
 async function fetchByIds(aid,prog=status){
   aid=aid.map(String);if(!aid.length)return[];
-  const{t10,meta}=await metaSet();
+  const t10=await t10Ids();
   const info=await accInfo(aid,'nickname,client_language,last_battle_time,created_at,statistics.all.battles,statistics.all.wins,statistics.all.damage_dealt');
   let clans={};for(let i=0;i<aid.length;i+=100){try{Object.assign(clans,(await api('clans/accountinfo/',{account_id:aid.slice(i,i+100).join(','),fields:'clan.tag,clan.name,clan.clan_id'})).data||{})}catch{}}
   const cids=[...new Set(Object.values(clans).map(c=>c?.clan?.clan_id).filter(Boolean))];
@@ -363,15 +377,15 @@ async function fetchByIds(aid,prog=status){
   for(const id of aid){
     const a=info[id];if(!a)continue;
     prog(`Lade Panzerstatistik ${out.length+1}/${aid.length} …`);
-    let tanks=[];try{tanks=(await api('tanks/stats/',{account_id:id,fields:'tank_id,all.battles,all.damage_dealt,all.wins'})).data?.[id]||[]}catch{}
-    let b=0,d=0,w=0,mb=0,md=0,mw=0;const top=[];
-    for(const t of tanks){const tid=String(t.tank_id);if(!t10[tid]||!t.all.battles)continue;
-      b+=t.all.battles;d+=t.all.damage_dealt;w+=t.all.wins;
-      if(meta.has(tid)&&t.all.battles>=20){mb+=t.all.battles;md+=t.all.damage_dealt;mw+=t.all.wins;top.push({n:t10[tid],b:t.all.battles,dpg:t.all.damage_dealt/t.all.battles})}}
+    let tanks;try{tanks=(await api('tanks/stats/',{account_id:id,fields:'tank_id,all.battles,all.damage_dealt,all.wins'})).data?.[id]}catch{}
+    if(!Array.isArray(tanks)){await sleep(120);continue}
+    let b=0,d=0,w=0;const top=[];
+    for(const t of tanks){const tid=String(t.tank_id);if(!t10[tid]||!t.all?.battles)continue;
+      b+=t.all.battles;d+=t.all.damage_dealt;w+=t.all.wins;top.push({n:t10[tid],b:t.all.battles,dpg:t.all.damage_dealt/t.all.battles})}
     top.sort((x,y)=>y.b-x.b);
     const s=a.statistics?.all||{},cl=clans?.[id]?.clan||null;
     out.push({id:+id,name:a.nickname,lang:a.client_language||'',battles:s.battles||0,wr:s.battles?s.wins/s.battles*100:null,dpg:s.battles?s.damage_dealt/s.battles:null,
-      t10b:b,t10dpg:b?d/b:null,mb,mdpg:mb?md/mb:null,mwr:mb?mw/mb*100:null,top:top.slice(0,4),last:a.last_battle_time,clan:cl,at:Date.now()});
+      stats_scope:T10_SCOPE,t10b:b,t10dpg:b?d/b:null,mb:b,mdpg:b?d/b:null,mwr:b?w/b*100:null,top:top.slice(0,4),last:a.last_battle_time,clan:cl,at:Date.now()});
     await sleep(120);
   }
   return out;
@@ -382,8 +396,8 @@ function days(ts){return ts?Math.floor((Date.now()/1000-ts)/86400):null}
 function clanOf(p){return p.clan?clanCache.get(+p.clan.clan_id)||p.clanAct||null:null}
 function judge(p){
   const c=crit,r=[],dpg=p.mdpg??null,mb=p.mb??p.t10b;
-  r.push({k:'Meta-DPG',ok:dpg!=null&&dpg>=c.dpg,soft:dpg!=null&&dpg>=c.dpg*.9});
-  r.push({k:'Meta-Gefechte',ok:mb>=c.t10b,soft:mb>=c.t10b/2});
+  r.push({k:'T10-DPG',ok:dpg!=null&&dpg>=c.dpg,soft:dpg!=null&&dpg>=c.dpg*.9});
+  r.push({k:'T10-Gefechte',ok:mb>=c.t10b,soft:mb>=c.t10b/2});
   r.push({k:'Siegrate',ok:p.wr!=null&&p.wr>=c.wr,soft:p.wr!=null&&p.wr>=c.wr-1.5});
   const dd=days(p.last);r.push({k:'Aktiv',ok:dd!=null&&dd<=c.days});
   if(c.lang&&(p.de||p.lang))r.push({k:'Deutsch',ok:!!p.de||p.lang===c.lang,soft:true});
@@ -427,10 +441,10 @@ function renderResults(){
       <div><h3 style="font-size:26px"><span class="result-player-name">${esc(p.name)}</span> ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
       <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
-       <div><div class="note">Meta-T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
-       <div><div class="note">Gefechte auf Meta-T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate dort ${fmt(p.mwr,1)} % · alle T10: ${fmt(p.t10dpg)} DPG</div></div>
+       <div><div class="note">T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+       <div><div class="note">Gefechte auf T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate auf T10: ${fmt(p.mwr,1)} %</div></div>
        <div><div class="note">Siegrate gesamt</div><div class="big ${cls(r[2].ok,r[2].soft)}">${fmt(p.wr,1)} %</div><div class="note">Ø DPG gesamt ${fmt(p.dpg)}</div></div>
-       <div><div class="note">Meistgespielte Meta-T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>
+       <div><div class="note">Meistgespielte T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>
       </div>
       <div class="row">${r.map(x=>`<span class="v ${cls(x.ok,x.soft)}">${x.ok?'✓':'✗'} ${x.k}</span>`).join('')}</div></div>`}).join('');
   $('results').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const p=last.find(x=>x.id==b.dataset.add);b.disabled=true;await addCand(p,b.dataset.addStatus);renderResults()});
@@ -445,7 +459,7 @@ const blockedInScout=(entry,actor)=>!!entry&&((!!entry.reserved_by&&!sameNick(en
 const STATS_SKIP=['reserved_by','reserved_at','status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
 function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SKIP.includes(k)&&k!=='id'&&k!=='name')stats[k]=v;
   return{id:c.id,name:c.name,status:c.status,note:c.note||'',contacted_by:c.contacted_by||null,contacted_at:c.contacted_at||null,added_by:c.added_by||null,updated_by:me()||null,stats}}
-function fromRow(r){return{...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at,reserved_by:r.reserved_by||null,reserved_at:r.reserved_at||null}}
+function fromRow(r){return allTier10View({...(r.stats||{}),id:+r.id,name:r.name,status:r.status,note:r.note||'',contacted_by:r.contacted_by,contacted_at:r.contacted_at,added_by:r.added_by,added:Date.parse(r.added_at)||Date.now(),updated_by:r.updated_by,updated_at:r.updated_at,reserved_by:r.reserved_by||null,reserved_at:r.reserved_at||null})}
 async function sb(method,q,body,prefer,signal){
   const key=$('ckey').value.trim();
   if(!key)throw new Error('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');
@@ -566,7 +580,7 @@ function renderList(){
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
-   <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
+   <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
@@ -668,7 +682,7 @@ $('refresh').onclick=async()=>{
   if(!cands.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
   try{const fresh=await fetchByIds(cands.map(c=>c.id),listMsg);
     const keep=['status','note','contacted_by','contacted_at','added_by','added','de'];
-    for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,recentView({...c,...p}),{clanAct:clanOf(p)},k)}
+    for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,recentView({...allTier10View(c),...p}),{clanAct:clanOf(p)},k)}
     persist();
     if(SHARED){for(let i=0;i<cands.length;i+=6)await Promise.all(cands.slice(i,i+6).map(c=>sb('PATCH','?id=eq.'+encodeURIComponent(c.id),{stats:toRow(c).stats,updated_by:me()||null},'return=minimal')));await syncList();}
     listMsg('Stats aktualisiert.');renderList()}
@@ -784,20 +798,16 @@ $('mopen-wot').onclick=e=>{
 };
 
 
-/* Meta-Panzer */
-async function renderMeta(){
+/* Tier-X-Katalog: keine individuelle Auswahl, damit Scout und Spielerprüfung vergleichbar bleiben. */
+async function renderMeta(force=false){
   const b=$('mload');b.disabled=true;$('metast').textContent='Lade …';
-  try{const{t10,meta}=await metaSet();
-    const ids=Object.keys(t10).sort((x,y)=>t10[x].localeCompare(t10[y]));
-    $('metagrid').innerHTML=ids.map(id=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);min-height:32px"><input type="checkbox" data-m="${esc(id)}" style="width:auto;margin:0"${meta.has(id)?' checked':''}> ${esc(t10[id])}</label>`).join('');
-    const upd=()=>{const sel=[...$('metagrid').querySelectorAll('[data-m]:checked')].map(x=>x.dataset.m);save('meta',sel);$('metast').textContent=`${sel.length} von ${ids.length} T10-Panzern zählen als Meta.`};
-    $('metagrid').querySelectorAll('[data-m]').forEach(x=>x.onchange=upd);
-    $('metast').textContent=`${meta.size} von ${ids.length} T10-Panzern zählen als Meta.`;
+  try{const t10=await t10Ids(force===true);const ids=Object.keys(t10).sort((x,y)=>t10[x].localeCompare(t10[y]));
+    $('metagrid').innerHTML=ids.map(id=>'<span class="note">'+esc(t10[id])+'</span>').join('');
+    $('metast').textContent=ids.length+' Tier-X-Panzer werden berücksichtigt.';
   }catch(e){$('metast').textContent=e.message}
   b.disabled=false;
 }
-$('mload').onclick=renderMeta;
-$('mdef').onclick=()=>{try{localStorage.removeItem('solx.meta')}catch{}renderMeta()};
+$('mload').onclick=()=>renderMeta(true);
 
 /* Clans durchsuchen */
 let clanRes=[];
@@ -867,7 +877,7 @@ async function syncScoutWorkflow(force=false){
 setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
-async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}recentScoutIndex=new Map((scout.candidates||[]).filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:scout.generated_at}]));renderScout();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:scout.generated_at}]));renderScout();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
 const scoutUndoStack=[];
 const undoWindowMs=30000;
 function showScoutUndo(){
@@ -928,6 +938,9 @@ $('scout-undo-button').onclick=async()=>{
 };
 function renderScout(){
   if(!scout)return;
+  const newScope=scout.stats_scope===T10_SCOPE;
+  $('stable').querySelector('th[data-s="rdpg"]').textContent=newScope?'T10-DPG recent':'Meta-DPG recent (alt)';
+  $('stable').querySelector('th[data-s="mdpg"]').textContent=newScope?'T10-DPG gesamt':'Meta-DPG gesamt (alt)';
   const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>['Aussortiert','Aufgenommen'].includes(c.status)||blockedInScout(c,me())).map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
@@ -941,7 +954,7 @@ function renderScout(){
   $('metric-target').textContent=fmt(scout.target_clans);
   $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG · Clan unter ${fmt(crit.inact)} % aktiv.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG · Clan unter ${fmt(crit.inact)} % aktiv.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>

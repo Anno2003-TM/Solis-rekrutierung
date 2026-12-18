@@ -3,15 +3,17 @@
 // Ergebnis: scout.json im Repo-Hauptordner, das die Webseite im Tab "Vorschläge" zeigt.
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createProgress } from './progress.mjs';
+import { createHash } from 'node:crypto';
+const STATS_SCOPE='all-tier10-v1';
 const liveProgress = createProgress();
 
 const APP = process.env.WG_APP_ID;
 if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
 const API = 'https://api.worldoftanks.eu/wot/';
 const C = {
-  minMetaDpg: 2300,      // Sammel-Grenze Meta-DPG (die Webseite filtert danach mit dem eigenen Wert)
-  minTankBattles: 20,    // ein Meta-Panzer zählt erst ab so vielen Gefechten (gegen Glücks-Schnitte)
-  minMetaBattles: 30,    // Sammel-Grenze Gefechte auf Meta-T10
+  minMetaDpg: 2300,      // Sammel-Grenze für DPG auf allen T10 (Webseite filtert danach)
+  minTankBattles: 1,     // alle Gefechte zählen; Mindeststichprobe gilt pro Spieler
+  minMetaBattles: 30,    // Sammel-Grenze Gefechte auf T10
   minWr: 45,             // Vorfilter Siegrate gesamt (%)
   minBattles: 3000,      // Vorfilter Gefechte gesamt
   minDpgAll: 1500,       // Vorfilter DPG gesamt
@@ -24,10 +26,8 @@ const C = {
   ownClan: 500163536,
   recentDays: 30,        // Zeitraum für Recent-DPG
   recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
-  recentMinBattles: 15,  // mindestens X Meta-Gefechte im Zeitraum
+  recentMinBattles: 15,  // mindestens X T10-Gefechte im Zeitraum
 };
-const META = ['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
-const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0, lastStart = 0;
@@ -131,9 +131,19 @@ async function main() {
   // 1. Meta-Panzer
   phase('Meta-Panzer');
   const t10 = {};
-  for (let p = 1, tot = 1; p <= tot; p++) { const j = await api('encyclopedia/vehicles/', { tier: 10, fields: 'short_name', page_no: p, limit: 100 }); Object.entries(j.data).forEach(([k, v]) => t10[k] = v.short_name); tot = j.meta.page_total; }
-  const want = META.map(norm); const meta = new Set(Object.keys(t10).filter(id => want.includes(norm(t10[id]))));
-  console.log('Meta-Panzer:', meta.size);
+  for (let p = 1, tot = 1; p <= tot; p++) {
+    const j = await api('encyclopedia/vehicles/', { tier: 10, fields: 'short_name,name,tier', page_no: p, limit: 100 });
+    const pages = Number(j.meta?.page_total);
+    if (!Number.isInteger(pages) || pages < p || !Object.keys(j.data || {}).length) throw new Error('Unvollständiger T10-Fahrzeugkatalog');
+    for (const [k,v] of Object.entries(j.data)) if (Number(v?.tier) === 10 && (v.short_name || v.name)) t10[k] = v.short_name || v.name;
+    tot = pages;
+  }
+  const meta = new Set(Object.keys(t10));
+  if (!meta.size) throw new Error('Keine T10-Fahrzeuge im Katalog');
+  // Do not mix historical cumulative totals across different selections or tier changes.
+  const tankCatalog = createHash('sha256').update([...meta].sort().join(',')).digest('hex').slice(0,16);
+  const historyScope = STATS_SCOPE+':'+tankCatalog;
+  console.log('Alle Tier-X-Panzer:', meta.size);
 
   // 2. Alle Clans auflisten
   // Liste der deutschen Clans wird zwischengespeichert; alle Clans durchsuchen nur einmal pro Woche
@@ -251,18 +261,20 @@ async function main() {
   const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
   const today = Math.floor(Date.now() / 864e5);
   const found = (await pool(pre, 4, async a => {
-    const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id] || [];
-    let b = 0, d = 0, w = 0, tb = 0, td = 0; const top = [];
-    for (const x of t) { const id = String(x.tank_id); if (!t10[id] || !x.all.battles) continue; tb += x.all.battles; td += x.all.damage_dealt;
-      if (meta.has(id) && x.all.battles >= C.minTankBattles) { b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); } }
-    const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today);
-    h.push([today, b, d, w, a.statistics.all.battles]); hist[a.account_id] = h;
-    const base = h.find(e => e[0] >= today - C.recentDays - 1);
+    const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id];
+    if (!Array.isArray(t)) return null; // API failure must not write a false zero baseline.
+    let b = 0, d = 0, w = 0; const top = [];
+    for (const x of t) { const id = String(x.tank_id); if (!meta.has(id) || !x.all?.battles) continue;
+      b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); }
+    const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today).sort((a,b)=>a[0]-b[0]);
+    h.push([today, b, d, w, a.statistics.all.battles, historyScope]); hist[a.account_id] = h;
+    const base = h.find(e => e[0] >= today - C.recentDays - 1 && e[5] === historyScope);
+    const allBase = h.find(e => e[0] >= today - C.recentDays - 1 && Number.isFinite(e[4]));
     let rb = 0, rd = 0, rw = 0, rdays = 0;
     if (base && today - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = today - base[0]; }
     let src = 'eigene Messung', b30 = null, b30src = null;
     const sAll = a.statistics.all.battles;
-    if (base && base[4] != null && today - base[0] >= C.recentMinSpan) { b30 = Math.round((sAll - base[4]) * 30 / (today - base[0])); b30src = 'eigene Messung'; }
+    if (allBase && sAll >= allBase[4] && today - allBase[0] >= C.recentMinSpan) { b30 = Math.round((sAll - allBase[4]) * 30 / (today - allBase[0])); b30src = 'eigene Messung'; }
     if (TOMATO && b >= C.minMetaBattles && d / b >= C.minMetaDpg - 400) {
       const rec = await tomatoRecent(a.account_id);
       const tm = tomatoMeta(rec, meta);
@@ -270,12 +282,12 @@ async function main() {
       const tb30 = rec && (typeof rec.battles === 'number' ? rec.battles : typeof rec.overall?.battles === 'number' ? rec.overall.battles : null);
       if (tb30 != null) { b30 = tb30; b30src = 'tomato.gg'; }
     }
-    const hasRecent = rb >= C.recentMinBattles;
+    const hasRecent = rb >= C.recentMinBattles && rd >= 0 && rw >= 0 && rw <= rb;
     if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
-      t10b: tb, t10dpg: tb ? Math.round(td / tb) : null, mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
+      stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
       b30, b30src, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
@@ -288,7 +300,7 @@ async function main() {
   try { if (existsSync(OUT)) previous = JSON.parse(readFileSync(OUT, 'utf8')); }
   catch (e) { console.warn('Vorheriger Scout-Stand nicht lesbar:', e.message); }
   const previousById = new Map((previous?.candidates || []).map(p => [String(p.id), p]));
-  if (Number.isFinite(Date.parse(previous?.generated_at))) {
+  if (previous?.stats_scope === STATS_SCOPE && previous?.tank_catalog === tankCatalog && Number.isFinite(Date.parse(previous?.generated_at))) {
     for (const p of found) {
       const old = previousById.get(String(p.id));
       if (Number.isFinite(p.rdpg) && Number.isFinite(old?.rdpg) &&
@@ -304,7 +316,7 @@ async function main() {
   writeFileSync(HIST, JSON.stringify(hist));
   const withRecent = found.filter(x => x.rdpg != null).length;
 
-  const out = { generated_at: new Date().toISOString(), full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
+  const out = { generated_at: new Date().toISOString(), stats_scope: STATS_SCOPE, tank_catalog: tankCatalog, tier10_count: meta.size, full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
   writeFileSync(OUT, JSON.stringify(out));
   console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed, 'Abstand am Ende ms:', tomatoGap);
   if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
