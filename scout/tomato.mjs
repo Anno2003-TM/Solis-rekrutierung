@@ -58,8 +58,16 @@ function apply(p,rec,minimum,stamp){
   if(rec.total!==null){p.b30=rec.total;p.b30src='tomato.gg'}
   p.tomato={status:'ok'};
 }
+// Letzte 1000 Gefechte (alle Stufen gezählt, DPG nur aus T10-Panzern)
+function applyK(p,rec,minimum){
+  if(!rec){delete p.kb;delete p.kdpg;delete p.kwr;delete p.ktotal;return}
+  p.kb=rec.b;p.ktotal=rec.total;
+  p.kdpg=rec.b>=minimum?Math.round(rec.d/rec.b):null;
+  p.kwr=rec.b>=minimum&&rec.w!==null?+(rec.w/rec.b*100).toFixed(2):null;
+}
 export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait=sleep,timeout=()=>AbortSignal.timeout(25000),save=()=>{},progress=()=>{},log=console.log,deadline=Infinity,gap=1400,minBattles=15}={}){
   const ids=new Set(state.tankIds.map(String));
+  let useBattles=true,kShown=false;
   let lastStart=0,globalNotBefore=0,authStreak=0,serviceStreak=0,handled=0,lastSaved=clock();
   // No parallel starts. Adhere to the documented 60 requests/minute maximum with a margin.
   const interval=Math.max(1400,Number(gap)||1400);
@@ -80,11 +88,14 @@ export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait
     lastStart=clock();let response,status,reason;
     p.tomato.tries=(p.tomato.tries||0)+1;state.requests=(state.requests||0)+1;
     try{
-      response=await fetcher('https://api.tomato.gg/api/player/recents/eu/'+encodeURIComponent(String(p.id))+'?days=30',{headers:{'x-api-key':key},signal:timeout()});
+      response=await fetcher('https://api.tomato.gg/api/player/recents/eu/'+encodeURIComponent(String(p.id))+'?days=30'+(useBattles?'&battles=1000':''),{headers:{'x-api-key':key},signal:timeout()});
       status=response.status;
       if(response.ok){
         const body=await response.json(),rec=parseRecent(body?.data?.days?.['30'],ids);
-        if(rec){apply(p,rec,minBattles,clock());authStreak=0;serviceStreak=0;}
+        if(rec){apply(p,rec,minBattles,clock());authStreak=0;serviceStreak=0;
+          const kRaw=body?.data?.battles?.['1000'];
+          if(useBattles&&!kShown){kShown=true;log('Tomato.gg 1000-Gefechte-Daten: '+(kRaw?'vorhanden':'fehlen (Schlüssel: '+Object.keys(body?.data?.battles||{}).join(',')+')'));}
+          applyK(p,kRaw?parseRecent(kRaw,ids):null,minBattles);}
         else reason='invalid-response';
       }else if(status===404){
         authStreak=0;serviceStreak=0;
@@ -105,6 +116,9 @@ export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait
         authStreak=0;serviceStreak=0;reason='rate-limit';
         globalNotBefore=clock()+retryAfter(response.headers?.get('Retry-After'),clock());
         p.tomato.nextAt=globalNotBefore;
+      }else if(status===400&&useBattles){
+        // Parameter für die letzten 1000 Gefechte wird nicht angenommen -> ohne weitermachen
+        useBattles=false;p.tomato.tries--;state.requests--;log('Tomato.gg nimmt battles=1000 nicht an, weiter nur mit 30 Tagen.');continue;
       }else if(status===400){
         // Fixed URL/parameter rejected: do not hammer the service.
         log('Tomato.gg lehnt die Anfrageparameter ab (400).');
