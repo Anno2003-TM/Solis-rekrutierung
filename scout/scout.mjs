@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import recruitment from './recruitment.js';
 import requirements from './requirements.js';
 import { HISTORY_DAYS, record, ownMeasurements, useOwnRecent, useOwnThousand, reuseTomato } from './recent.mjs';
-import { QUALITY_VERSION, createAudit, auditBatch, batchProblems, discoveryIssues, finalIssues, validAccount, validClan, validTanks, id, whole } from './quality.mjs';
+import { QUALITY_VERSION, createAudit, auditBatch, batchProblems, discoveryIssues, skippedOk, finalIssues, validAccount, validClan, validTanks, id, whole } from './quality.mjs';
 const STATS_SCOPE='all-tier10-v1';
 const liveProgress = createProgress();
 
@@ -111,7 +111,7 @@ async function checkedBatch(group,keys,path,params,keyField,validate,unavailable
   }
   return auditBatch(audit,group,keys,data,validate,unavailable);
 }
-function checkBatches(){const issues=batchProblems(audit);if(skipped)issues.push('WG-API: '+skipped+' Abfragen fehlgeschlagen');if(issues.length)block(issues,{groups:audit.groups},audit.warnings)}
+function checkBatches(){const issues=batchProblems(audit);if(skipped){const msg='WG-API: '+skipped+' Abfragen fehlgeschlagen';if(skippedOk(skipped,calls)){if(!audit.warnings.includes(msg))audit.warnings.push(msg+' (toleriert)')}else issues.push(msg)}if(issues.length)block(issues,{groups:audit.groups},audit.warnings)}
 function stageFiles(){mkdirSync(STATE_DIR,{recursive:true});atomic(STAGE,staged);return createHash('sha256').update(readFileSync(STAGE)).digest('hex')}
 function loadStage(state){try{const bytes=readFileSync(STAGE);if(state.quality_version!==QUALITY_VERSION||state.stage_hash!==createHash('sha256').update(bytes).digest('hex'))return null;const files=JSON.parse(bytes);if(!files||!['members.json','leavers.json','history.json','histcursor.json'].every(k=>Object.hasOwn(files,k))||!Object.keys(files).every(k=>allowedStage.has(k)))return null;return files}catch{return null}}
 const DEADLINE=Date.now()+320*60000; // leave time for Actions cache save and publishing

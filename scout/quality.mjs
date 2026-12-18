@@ -12,16 +12,20 @@ export function auditBatch(a,group,keys,data,validate,unavailable=x=>x===null){
   const g=a.groups[group]??={expected:0,valid:0,unavailable:0,unknown:0};
   const rows=[];for(const k of keys){g.expected++;if(!data||!Object.hasOwn(data,k)){g.unknown++;continue}const v=data[k];if(unavailable(v)){g.unavailable++;continue}if(!validate(v,k)){g.unknown++;continue}g.valid++;rows.push(v)}return rows;
 }
+// Kleine Ausfälle (z. B. 415 von 230.000 Clans) sind normal bei der WG-API: Warnung statt Abbruch
+export const tolerated=(bad,expected)=>bad<=Math.max(5,Math.floor(expected*.005));
+const warn=(a,msg)=>{if(!a.warnings.includes(msg))a.warnings.push(msg)};
 export function batchProblems(a){
   const issues=[...a.issues];
   for(const [name,g] of Object.entries(a.groups)){
-    if(g.unknown)issues.push(name+': '+g.unknown+' fehlende oder ungültige Antworten');
+    if(g.unknown){const msg=name+': '+g.unknown+' fehlende oder ungültige Antworten';if(tolerated(g.unknown,g.expected))warn(a,msg+' (toleriert)');else issues.push(msg);}
     if(g.expected&&(!g.valid||g.unavailable>Math.max(2,Math.floor(g.expected*.02))))issues.push(name+': auffällig viele nicht verfügbare Datensätze ('+g.unavailable+'/'+g.expected+')');
   }return issues;
 }
+export const skippedOk=(skipped,calls)=>skipped<=Math.max(10,Math.floor((Number(calls)||0)*.002));
 export function discoveryIssues(a,metrics,prior){
   const issues=batchProblems(a);
-  if(metrics.skipped)issues.push('WG-API: '+metrics.skipped+' Abfragen nach Wiederholungen fehlgeschlagen');
+  if(metrics.skipped){const msg='WG-API: '+metrics.skipped+' Abfragen nach Wiederholungen fehlgeschlagen';if(skippedOk(metrics.skipped,metrics.api_calls))warn(a,msg+' (toleriert)');else issues.push(msg);}
   if(metrics.partial)issues.push('Unvollständiger Testlauf');
   if(!metrics.tier10_count||!metrics.german_clans||!metrics.prefiltered)issues.push('Unplausibel leere Datenbasis');
   if(prior?.stats_scope===metrics.stats_scope){

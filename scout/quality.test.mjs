@@ -11,13 +11,15 @@ test('complete discovery passes; missing key is never treated as confirmed absen
   const q=createAudit();assert.deepEqual(auditBatch(q,'members',[10],{10:a},validAccount),[a]);
   assert.deepEqual(discoveryIssues(q,metrics,metrics),[]);
   auditBatch(q,'members',[11],{},validAccount);
+  assert.deepEqual(batchProblems(q),[]);assert.ok(q.warnings.some(s=>s.includes('fehlende')));
+  auditBatch(q,'members',[20,21,22,23,24,25,26],{},validAccount);
   assert.ok(batchProblems(q).some(s=>s.includes('fehlende')));
 });
 test('explicit null is distinguished from malformed or omitted responses',()=>{
   const q=createAudit();auditBatch(q,'members',[10,11],{10:a,11:null},validAccount);
   assert.equal(q.groups.members.unavailable,1);assert.equal(q.groups.members.unknown,0);assert.deepEqual(batchProblems(q),[]);
   auditBatch(q,'members',[12],{12:{...a,account_id:12,statistics:{all:{battles:5,wins:6,damage_dealt:1}}}},validAccount);
-  assert.equal(q.groups.members.unknown,1);assert.ok(batchProblems(q).length>0);
+  assert.equal(q.groups.members.unknown,1);assert.deepEqual(batchProblems(q),[]);assert.ok(q.warnings.length>0);
 });
 test('incomplete clan rosters, duplicate tank ids and empty tank histories are rejected',()=>{
   assert.equal(validClan({clan_id:1,tag:'X',name:'X',members_count:5,members:[{account_id:2}]},1),false);
@@ -27,7 +29,7 @@ test('incomplete clan rosters, duplicate tank ids and empty tank histories are r
   assert.equal(validTanks([tank]),true);assert.equal(validTanks([tank,tank]),false);assert.equal(validTanks([]),false);
 });
 test('mass API failures and partial runs prevent publishing',()=>{
-  const q=createAudit();assert.ok(discoveryIssues(q,{...metrics,skipped:1},metrics).length);
+  const q=createAudit();assert.deepEqual(discoveryIssues(q,{...metrics,skipped:6,api_calls:9000},metrics),[]);assert.ok(discoveryIssues(q,{...metrics,skipped:50,api_calls:9000},metrics).length);
   assert.ok(discoveryIssues(q,{...metrics,partial:true},metrics).length);
   assert.ok(discoveryIssues(q,{...metrics,german_clans:2000},metrics).length);
   assert.ok(discoveryIssues(q,{...metrics,tier10_count:100},metrics).length);
