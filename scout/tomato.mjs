@@ -14,14 +14,14 @@ export function parseRecent(rec,ids){
     walk(rec,0);tanks=lists.sort((a,b)=>b.length-a.length)[0];
   }
   if(!Array.isArray(tanks)){if(total===0)return {b:0,d:0,w:0,total};return null}
-  if(!tanks.length&&total!==null&&total>0)return null;
+  if(!tanks.length&&total!==0)return null;
   let b=0,d=0,w=0,winKnown=true;
   const seen=new Set();
   for(const t of tanks){
     if(!t||typeof t!=='object')return null;
     const id=String(t.tank_id??t.tankId??t.tankid??t.id??(typeof t.tank==='object'?t.tank?.id??t.tank?.tank_id:t.tank));
+    if(!/^\d+$/.test(id)||seen.has(id))return null;seen.add(id);
     if(!ids.has(id))continue;
-    if(seen.has(id))return null;seen.add(id);
     const bt=n(t.battles??t.total_battles??t.totalBattles);
     if(bt===null||bt<0||!Number.isInteger(bt))return null;
     if(bt===0)continue;
@@ -32,6 +32,7 @@ export function parseRecent(rec,ids){
     if(wins===null||wins<0||wins>bt+0.01)winKnown=false;else w+=wins;
     b+=bt;d+=dmg;
   }
+  if(total!==null&&(!Number.isInteger(total)||total<0||b>total))return null;
   return {b,d,w:winKnown?w:null,total:total!==null&&total>=0?total:null};
 }
 export function summary(state){

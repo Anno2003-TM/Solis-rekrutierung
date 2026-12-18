@@ -11,7 +11,7 @@ const recruitment=globalThis.SOLXRecruitment;
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
 const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
-const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
+const DEF={dpg:2500,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
 const T10_SCOPE='all-tier10-v1', LEGACY_SCOPE='old-meta-v1';
 const LEGACY_RECRUITMENT_DEFAULTS={
   "Im Clan": [
@@ -40,6 +40,7 @@ const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFrac
 const load=(k,d)=>{try{const v=localStorage.getItem('solx.'+k);return v?JSON.parse(v):d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}};
 let crit=Object.assign({},DEF,load('crit',{}));
+if(load('dpg-policy',0)!==2500){crit.dpg=2500;save('crit',crit);save('dpg-policy',2500);}
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
 /* Clan-Ränge */
@@ -808,12 +809,30 @@ async function syncScoutWorkflow(force=false){
 setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
-async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();loadScoutQuality();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
 async function loadTomatoCoverage(){
   const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();const local=x.local??0;if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||!Number.isInteger(local)||x.total!==x.ok+x.pending+x.unavailable+local)return;
   const reason={'missing-key':'API-Schlüssel fehlt','authorization':'API-Zugriff verweigert','deadline':'Zeitgrenze des GitHub-Runners','retry-scheduled':'Wartezeit der API','request-rejected':'API-Anfrage abgelehnt'}[x.status];
   el.textContent='Tomato.gg: '+fmt(x.ok)+' / '+fmt(x.total)+' Antworten'+(local?' · '+fmt(local)+' mit eigenen Recent-Werten / gespeicherten Tomato-Daten':'')+(x.unavailable?' · '+fmt(x.unavailable)+' nicht verfügbar':'')+(x.pending?' · '+fmt(x.pending)+' offen – wird automatisch nachgeholt':' · Abfragen abgeschlossen')+(reason?' · '+reason:'')+(x.wg_missing?' · '+fmt(x.wg_missing)+' Wargaming-Statistiken fehlten':'');el.hidden=false;
   }catch{/* Leave the last confirmed coverage unchanged. */}
+}
+async function loadScoutQuality(){
+  const el=$('scout-quality');if(!el)return;
+  try{
+    const r=await fetch('data/scout-quality.json?'+Date.now(),{cache:'no-store'});if(!r.ok){if(r.status===404){el.textContent='Scout-Qualitätsprüfung: erster geprüfter Datenstand folgt mit dem nächsten vollständigen Lauf.';el.hidden=false;}return;}
+    const q=await r.json();if(!['verified','blocked','pending'].includes(q.status))return;
+    const date=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):null;
+    const verified=q.status==='verified'&&q.last_confirmed_at===scout.generated_at;
+    const published=date(q.last_published_at),warnings=Array.isArray(q.warnings)?q.warnings:[];
+    el.classList.toggle('bad',q.status==='blocked');el.classList.toggle('good',verified);
+    el.textContent=verified?'Scout-Qualitätsprüfung bestanden · '+fmt(q.published_candidates)+' Kandidaten'+(date(q.last_confirmed_at)?' · '+date(q.last_confirmed_at):''):
+      q.status==='blocked'?'Scout-Qualitätsprüfung: Neuer Stand zurückgehalten – letzter veröffentlichter Stand bleibt erhalten. Automatischer neuer Versuch.':
+      q.status==='pending'?'Scout-Qualitätsprüfung: Noch nicht vollständig – letzter Stand bleibt erhalten. Offene Abfragen werden automatisch nachgeholt.':'Scout-Qualitätsprüfung: Stand wird abgeglichen.';
+    if(!verified&&published)el.textContent+=' · Datenstand '+published;
+    if(Array.isArray(q.issues)&&q.issues.length)el.textContent+=' · '+q.issues.join(' · ');
+    if(warnings.length)el.textContent+=' · '+warnings.join(' · ');
+    el.hidden=false;
+  }catch{}
 }
 const scoutUndoStack=[];
 const undoWindowMs=30000;
