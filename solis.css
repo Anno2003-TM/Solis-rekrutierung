@@ -344,3 +344,15 @@ td.n .small { white-space: normal; }
 /* Clan-Namen einzeilig, Clan-Spalte nicht zusammenquetschen */
 .clan-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #ctable td:has(.clan-name),#stable td:has(.clan-name){min-width:160px}
+/* Breitere Seite und kompaktere Tabellen, damit keine Querscrollleiste nötig ist */
+main,.header-inner{max-width:none}
+main{padding-left:20px;padding-right:20px}
+#ctable,#stable{min-width:0}
+#ctable th,#ctable td,#stable th,#stable td{padding:11px 9px}
+#ctable td:first-child{min-width:170px}
+#ctable th:nth-child(2),#ctable td:nth-child(2){min-width:150px;width:150px}
+#ctable .candidate-status{min-width:140px;font-size:13px}
+#ctable .candidate-note{min-width:130px}
+#ctable .recruiter-cell{min-width:16ch}
+#ctable .recent-dpg,#stable .recent-dpg{min-width:110px}
+@media (max-width:1000px){#ctable{min-width:1200px}#stable{min-width:900px}}
