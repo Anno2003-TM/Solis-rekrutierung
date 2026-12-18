@@ -57,6 +57,7 @@
       <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
     </div>
     <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Alle Tier-X-Panzer (auch selten gespielte, Belohnungs- und Sammlerfahrzeuge) zählen gewichtet nach Gefechten. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
+    <p class="note" id="tomato-coverage" aria-live="polite" hidden></p>
     <p class="note bad" id="scout-sync-note" aria-live="polite" hidden></p>
     <p class="note" id="saction" aria-live="polite" hidden></p>
     <div class="scout-undo" id="scout-undo" hidden><span id="scout-undo-label" aria-live="polite"></span><button type="button" class="btn alt" id="scout-undo-button">Rückgängig</button></div>
@@ -877,7 +878,13 @@ async function syncScoutWorkflow(force=false){
 setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
-async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:scout.generated_at}]));renderScout();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:p.recent_at||scout.generated_at}]));renderScout();loadTomatoCoverage();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadTomatoCoverage(){
+  const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||x.total!==x.ok+x.pending+x.unavailable)return;
+  const reason={'missing-key':'API-Schlüssel fehlt','authorization':'API-Zugriff verweigert','deadline':'Zeitgrenze des GitHub-Runners','retry-scheduled':'Wartezeit der API','request-rejected':'API-Anfrage abgelehnt'}[x.status];
+  el.textContent='Tomato.gg: '+fmt(x.ok)+' / '+fmt(x.total)+' Antworten'+(x.unavailable?' · '+fmt(x.unavailable)+' nicht verfügbar':'')+(x.pending?' · '+fmt(x.pending)+' offen – wird automatisch nachgeholt':' · Abfragen abgeschlossen')+(reason?' · '+reason:'')+(x.wg_missing?' · '+fmt(x.wg_missing)+' Wargaming-Statistiken fehlten':'');el.hidden=false;
+  }catch{/* Leave the last confirmed coverage unchanged. */}
+}
 const scoutUndoStack=[];
 const undoWindowMs=30000;
 function showScoutUndo(){

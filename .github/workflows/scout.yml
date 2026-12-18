@@ -2,7 +2,8 @@ name: Scout
 
 on:
   schedule:
-    - cron: '0 4 * * *'   # täglich 05:00 Uhr deutscher Zeit
+    - cron: '0 4 * * *'  # täglicher Scout (UTC)
+    - cron: '0 0,8,12,16,20 * * *'  # offene Tomato-Abfragen automatisch fortsetzen (UTC)
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,23 +19,40 @@ concurrency:
 jobs:
   scout:
     runs-on: ubuntu-latest
-    timeout-minutes: 175
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Clans scannen
+          node-version: 22
+      - name: Tomato-Warteschlange wiederherstellen
+        uses: actions/cache/restore@v4
+        with:
+          path: .scout-state
+          key: solx-tomato-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            solx-tomato-v2-
+      - name: Warteschlangen-Tests
+        run: node --test scout/tomato.test.mjs
+      - name: Clans scannen und Tomato.gg vervollständigen
         env:
           WG_APP_ID: 231fdd01df4c4b3118b5fc2603d8a467
           TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
           SCOUT_PROGRESS_TOKEN: ${{ github.token }}
+          SCOUT_RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '0 0,8,12,16,20 * * *' }}
         run: node scout/scout.mjs
-        timeout-minutes: 165
-      - name: Ergebnis speichern
+        timeout-minutes: 340
+      - name: Ergebnis und Abdeckungsstatus speichern
+        id: publish
         if: always()
         run: |
           git config user.name "solx-scout"
           git config user.email "solx-scout@users.noreply.github.com"
           git add scout.json data/
-          git diff --cached --quiet || (git commit -m "Scout: neue Vorschläge" && git pull --rebase -X theirs && git push)
+          git diff --cached --quiet || (git commit -m "Scout: neue Vorschläge und Tomato-Abdeckung" && git pull --rebase -X theirs && git push)
+      - name: Tomato-Zwischenstand sichern
+        if: ${{ always() && hashFiles('.scout-state/tomato-state.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .scout-state
+          key: solx-tomato-v2-${{ github.run_id }}-${{ github.run_attempt }}

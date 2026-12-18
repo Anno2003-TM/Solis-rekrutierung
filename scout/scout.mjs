@@ -1,7 +1,8 @@
 // SOLX Scout: durchsucht alle EU-Clans nach deutschsprachigen, inaktiven Clans
 // (oder Mini-Clans) und filtert deren aktive Mitglieder nach unseren Anforderungen.
 // Ergebnis: scout.json im Repo-Hauptordner, das die Webseite im Tab "Vorschläge" zeigt.
-import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { collectTomato, summary as tomatoSummary, TOMATO_STATE_VERSION } from './tomato.mjs';
 import { createProgress } from './progress.mjs';
 import { createHash } from 'node:crypto';
 const STATS_SCOPE='all-tier10-v1';
@@ -49,70 +50,31 @@ async function api(path, params) {
 }
 let limited = 0, skipped = 0;
 // Fortschritt im Log: höchstens alle 20 s eine Zeile je Schritt
-const STEPS = ['Meta-Panzer', 'Clanliste', 'Clan-Infos', 'Mitglieder', 'Clanverlauf', 'Spieler-Stats'];
-let progT = 0, phaseStart = Date.now(), curPhase = '';
-function phase(name) { liveProgress.phase(name); curPhase = name; phaseStart = Date.now(); progT = 0; console.log(`\n▶ Schritt ${STEPS.indexOf(name) + 1}/${STEPS.length}: ${name}`); }
+const STEPS = ['Meta-Panzer', 'Clanliste', 'Clan-Infos', 'Mitglieder', 'Clanverlauf', 'Spieler-Stats', 'Tomato.gg-Recent'];
+let progT = 0, phaseStart = Date.now(), curPhase = '', progBase=null;
+function phase(name) { liveProgress.phase(name); curPhase = name; phaseStart = Date.now(); progT = 0; progBase=null; console.log(`\n▶ Schritt ${STEPS.indexOf(name) + 1}/${STEPS.length}: ${name}`); }
 function prog(done, total, force) {
-  liveProgress.progress(done, total);
+  liveProgress.progress(done, total);if(progBase===null)progBase=done;
   if (!force && Date.now() - progT < 20000) return; progT = Date.now();
-  const pct = total ? done / total : 1, el = (Date.now() - phaseStart) / 1000, left = pct > 0.02 ? el / pct - el : null;
+  const pct = total ? done / total : 1, el = (Date.now() - phaseStart) / 1000, advanced=done-progBase, left = done===total?0:advanced>=5?el*(total-done)/advanced:null;
   console.log(`  ${curPhase}: ${done.toLocaleString('de-DE')}/${total.toLocaleString('de-DE')} (${Math.round(pct * 100)} %)` + (left != null ? ` · noch ca. ${Math.max(1, Math.round(left / 60))} Min.` : ''));
 }
 async function pool(items, n, fn) { const out = []; let i = 0, done = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); prog(++done, items.length); } })); prog(done, items.length, true); return out; }
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-// ---- tomato.gg (optional, mit API-Key) ----
-const TOMATO = process.env.TOMATO_API_KEY || '';
-const T0 = Date.now(), TOMATO_BUDGET_MIN = +process.env.TOMATO_BUDGET_MIN || 130; // danach ohne tomato fertig machen, damit nichts verloren geht
-let tomatoGap = 1500, tomatoLast = 0, tomatoOk = 0, tomatoFail = 0, tomatoStreak = 0, tomatoUsed = 0, tomatoShown = false, tomatoOff = false;
-const tomatoErr = {};
-function shape(v, d = 0) { // Struktur ohne Werte, nur fürs Log
-  if (d > 6) return '…'; if (Array.isArray(v)) return v.length ? [shape(v[0], d + 1)] : [];
-  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).slice(0, 40).map(k => [k, shape(v[k], d + 1)])); return typeof v;
+// Workflow-local checkpoint (Actions cache), never included in the repository commit.
+const STATE_DIR=new URL('../.scout-state/',import.meta.url), STATE=new URL('tomato-state.json',STATE_DIR), TEMP=new URL('tomato-state.tmp',STATE_DIR);
+const STATUS_FILE=new URL('../data/tomato-status.json',import.meta.url);
+const DEADLINE=Date.now()+320*60000; // leave time for Actions cache save and publishing
+function checkpoint(state){mkdirSync(STATE_DIR,{recursive:true});writeFileSync(TEMP,JSON.stringify(state));renameSync(TEMP,STATE);}
+function readCheckpoint(){
+  try{
+    if(!existsSync(STATE))return null;
+    const state=JSON.parse(readFileSync(STATE,'utf8'));
+    if(state.version===TOMATO_STATE_VERSION&&state.scope===STATS_SCOPE&&(state.status==='pending'||state.status==='complete'&&state.completed_at&&(!existsSync(new URL('../scout.json',import.meta.url))||JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8')).generated_at!==state.completed_at))&&Array.isArray(state.players)&&Array.isArray(state.tankIds)&&state.tankIds.length&&state.info&&Date.now()-Date.parse(state.created_at)<48*3600000)return state;
+  }catch(e){console.warn('Tomato-Zwischenstand konnte nicht geladen werden:',e.message)}
+  return null;
 }
-async function tomatoRecent(id) {
-  if (!TOMATO || tomatoOff) return null;
-  if (Date.now() - T0 > TOMATO_BUDGET_MIN * 60000) { tomatoOff = true; console.warn(`tomato.gg: Zeitbudget (${TOMATO_BUDGET_MIN} Min.) aufgebraucht, Rest ohne tomato`); return null; }
-  for (let tries = 0; tries < 3; tries++) {
-    const wait = tomatoLast + tomatoGap - Date.now(); if (wait > 0) await sleep(wait); tomatoLast = Date.now();
-    try {
-      const r = await fetch(`https://api.tomato.gg/api/player/recents/eu/${id}?days=30`, { headers: { 'x-api-key': TOMATO } });
-      if (r.ok) {
-        const j = await r.json(); tomatoOk++; tomatoStreak = 0;
-        if (!tomatoShown) { tomatoShown = true; console.log('tomato.gg Antwort-Struktur:', JSON.stringify(shape(j)).slice(0, 4000)); }
-        return j?.data?.days?.['30'] || null;
-      }
-      const body = (await r.text().catch(() => '')).slice(0, 200).replace(/\s+/g, ' ');
-      tomatoErr[r.status] = (tomatoErr[r.status] || 0) + 1;
-      if (tomatoErr[r.status] <= 3) console.warn('tomato.gg', r.status, body);
-      if (r.status === 404) { tomatoFail++; return null; } // Spieler bei tomato unbekannt
-      // 403/429/5xx: meist Abfrage-Limit -> kurz warten und nochmal
-      tomatoStreak++;
-      if (tomatoStreak >= 40) { tomatoOff = true; console.warn('tomato.gg: zu viele Fehler am Stück, Rest ohne tomato'); return null; }
-      // tomato meldet bei zu vielen Abfragen "Invalid API key" -> Tempo dauerhaft drosseln und Minute abwarten
-      if (r.status === 403 || r.status === 429) tomatoGap = Math.min(6000, tomatoGap + 500);
-      await sleep(tries ? 60000 : 30000);
-    } catch (e) { tomatoStreak++; await sleep(3000); }
-  }
-  tomatoFail++; return null;
-}
-// Sucht in der tomato-Antwort die Liste der Panzer und summiert die Meta-Panzer
-function tomatoMeta(rec, meta) {
-  if (!rec) return null;
-  const lists = []; (function walk(v, d) { if (d > 4 || !v) return; if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object' && ['tank_id','tankId','tankid','id','tank'].some(k => k in v[0])) lists.push(v); return; } if (typeof v === 'object') Object.values(v).forEach(x => walk(x, d + 1)); })(rec, 0);
-  const tanks = lists.sort((a, b) => b.length - a.length)[0]; if (!tanks) return null;
-  let b = 0, d = 0, w = 0;
-  for (const t of tanks) {
-    const id = String(t.tank_id ?? t.tankId ?? t.tankid ?? t.id ?? (typeof t.tank === 'object' ? t.tank?.id ?? t.tank?.tank_id : t.tank)); if (!meta.has(id)) continue;
-    const bt = +(t.battles ?? t.total_battles ?? t.totalBattles ?? 0); if (!bt) continue;
-    const dmg = t.damage ?? t.damage_dealt ?? t.totalDamage ?? (t.dpg != null ? t.dpg * bt : null) ?? (t.avgDamage != null ? t.avgDamage * bt : null);
-    if (dmg == null) continue;
-    const wins = t.wins ?? t.totalWins ?? (t.winrate != null ? (t.winrate > 1 ? t.winrate / 100 : t.winrate) * bt : 0);
-    b += bt; d += +dmg; w += +wins;
-  }
-  return { b, d, w };
-}
-
 const DE_WORDS = ['und','wir','der','die','das','ist','nicht','für','fuer','mit','sind','ein','eine','auf','suchen','spieler','mitglieder','spaß','spass','gefechte','mikro','discord','uns','euch','bei','auch','oder','zu','wer','lust','teamspeak','aktiv','zusammen'];
 const DE_STRONG = /deutsch|german|\bdach\b|österreich|schweiz/i;
 function isGerman(c) {
@@ -128,6 +90,9 @@ const days = ts => ts ? (now - ts) / 86400 : 1e9;
 
 async function main() {
   const t0 = Date.now();
+  const pending=readCheckpoint();
+  if(pending){console.log('Tomato.gg wird fortgesetzt:',tomatoSummary(pending));liveProgress.mode(pending.info.full_scan);await completeTomato(pending);return;}
+  if(process.env.SCOUT_RETRY_ONLY==='true'){console.log('Keine offene Tomato-Warteschlange.');return 'skipped';}
   // 1. Meta-Panzer
   phase('Meta-Panzer');
   const t10 = {};
@@ -260,9 +225,10 @@ async function main() {
   const HIST = new URL('../data/history.json', import.meta.url);
   const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
   const today = Math.floor(Date.now() / 864e5);
-  const found = (await pool(pre, 4, async a => {
+  let wgMissing=0;
+  const eligible = (await pool(pre, 4, async a => {
     const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id];
-    if (!Array.isArray(t)) return null; // API failure must not write a false zero baseline.
+    if (!Array.isArray(t)) {wgMissing++;return null;} // API failure must not write a false zero baseline.
     let b = 0, d = 0, w = 0; const top = [];
     for (const x of t) { const id = String(x.tank_id); if (!meta.has(id) || !x.all?.battles) continue;
       b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); }
@@ -275,25 +241,37 @@ async function main() {
     let src = 'eigene Messung', b30 = null, b30src = null;
     const sAll = a.statistics.all.battles;
     if (allBase && sAll >= allBase[4] && today - allBase[0] >= C.recentMinSpan) { b30 = Math.round((sAll - allBase[4]) * 30 / (today - allBase[0])); b30src = 'eigene Messung'; }
-    if (TOMATO && b >= C.minMetaBattles && d / b >= C.minMetaDpg - 400) {
-      const rec = await tomatoRecent(a.account_id);
-      const tm = tomatoMeta(rec, meta);
-      if (tm && tm.b >= 1) { tomatoUsed++; rb = tm.b; rd = tm.d; rw = tm.w; rdays = 30; src = 'tomato.gg'; }
-      const tb30 = rec && (typeof rec.battles === 'number' ? rec.battles : typeof rec.overall?.battles === 'number' ? rec.overall.battles : null);
-      if (tb30 != null) { b30 = tb30; b30src = 'tomato.gg'; }
-    }
     const hasRecent = rb >= C.recentMinBattles && rd >= 0 && rw >= 0 && rw <= rb;
-    if (b < C.minMetaBattles || (hasRecent ? rd / rb : d / b) < C.minMetaDpg) return null;
+    if (b < C.minMetaBattles) return null; // No lifetime DPG gate: Recent may be much stronger.
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
-      stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
+      stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, tomato:{status:'pending',tries:0,nextAt:0}, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
       b30, b30src, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
       why: !cl ? 'clanlos' : cl.mini && !cl.inactive ? 'Mini-Clan' : cl.mini ? 'Mini-Clan' : 'Clan inaktiv' };
-  })).filter(Boolean).sort((x, y) => (y.rdpg ?? y.mdpg) - (x.rdpg ?? x.mdpg));
+  })).filter(Boolean);
+  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
+  mkdirSync(new URL('../data/',import.meta.url),{recursive:true});
+  writeFileSync(HIST, JSON.stringify(hist)); // save own daily Tier-X measurements before external API work
+  const snapshotInfo={stats_scope:STATS_SCOPE,tank_catalog:tankCatalog,tier10_count:meta.size,full_scan:full,criteria:C,scanned_clans:infos.length,german_clans:german.length,target_clans:targets.length,prefiltered:pre.length,tracked:Object.keys(hist).length,api_calls:calls,wg_missing:wgMissing,discovery_minutes:+((Date.now()-t0)/60000).toFixed(1)};
+  const state={version:TOMATO_STATE_VERSION,scope:STATS_SCOPE,status:'pending',created_at:new Date().toISOString(),tankIds:[...meta],players:eligible,info:snapshotInfo,requests:0};
+  checkpoint(state);
+  await completeTomato(state);
+}
+
+async function completeTomato(state){
+  phase('Tomato.gg-Recent');
+  const counts=await collectTomato(state,{key:process.env.TOMATO_API_KEY||'',deadline:DEADLINE,minBattles:C.recentMinBattles,save:checkpoint,progress:(done,total)=>prog(done,total)});
+  const coverage={updated_at:new Date().toISOString(),started_at:state.created_at,status:counts.pending?state.reason:'complete',...counts,wg_missing:state.info.wg_missing||0};
+  mkdirSync(new URL('../data/',import.meta.url),{recursive:true});writeFileSync(STATUS_FILE,JSON.stringify(coverage));
+  console.log('Tomato.gg-Abdeckung:',JSON.stringify(coverage));
+  if(process.env.GITHUB_STEP_SUMMARY){const {appendFileSync}=await import('node:fs');appendFileSync(process.env.GITHUB_STEP_SUMMARY,`## Tomato.gg-Abdeckung\n\n- Vollständige Antworten: ${counts.ok} / ${counts.total}\n- Nicht verfügbar: ${counts.unavailable} (404: ${counts.missing}, Zugriff verweigert: ${counts.denied})\n- Offen: ${counts.pending}\n- Status: ${coverage.status}\n- Wargaming-Statistik nicht abrufbar: ${coverage.wg_missing}\n`);}
+  if(counts.pending){state.status='pending';checkpoint(state);throw new Error('Tomato.gg noch nicht vollständig: '+state.reason+'; automatisches Nachholen ab dem nächsten Lauf.');}
+  const found=state.players.filter(p=>p.mb>=C.minMetaBattles&&(p.rdpg??p.mdpg)>=C.minMetaDpg).map(p=>{const{tomato,...row}=p;return {...row,tomato_status:tomato.status};}).sort((x,y)=>(y.rdpg??y.mdpg)-(x.rdpg??x.mdpg));
+  const tankCatalog=state.info.tank_catalog;
   // Compare only like-for-like Recent-DPG observations from the last successful run.
   const OUT = new URL('../scout.json', import.meta.url);
   let previous = null;
@@ -307,19 +285,16 @@ async function main() {
           p.rsrc && p.rsrc === old.rsrc && p.rdays === old.rdays && p.rdays > 0) {
         p.rtrend = p.rdpg - old.rdpg;
         p.rprevious = old.rdpg;
-        p.rprevious_at = previous.generated_at;
+        p.rprevious_at = old.recent_at || previous.generated_at;
       }
     }
   }
-  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
-  mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
-  writeFileSync(HIST, JSON.stringify(hist));
-  const withRecent = found.filter(x => x.rdpg != null).length;
+  const withRecent=found.filter(x=>x.rdpg!=null).length;
+  const out={...state.info,generated_at:new Date().toISOString(),observed_at:state.created_at,with_recent:withRecent,tomato:coverage,minutes:+(state.info.discovery_minutes+(Date.now()-Date.parse(state.created_at))/60000).toFixed(1),candidates:found};
+  writeFileSync(OUT,JSON.stringify(out));
+  // Save a completion marker rather than letting an older cached queue be restored again.
+  state.status='complete';state.completed_at=out.generated_at;checkpoint(state);
+  console.log('Fertig:',found.length,'Kandidaten,',counts.ok,'Tomato-Antworten,',counts.unavailable,'nicht verfügbar.');
 
-  const out = { generated_at: new Date().toISOString(), stats_scope: STATS_SCOPE, tank_catalog: tankCatalog, tier10_count: meta.size, full_scan: full, criteria: C, scanned_clans: infos.length, german_clans: german.length, target_clans: targets.length, prefiltered: pre.length, tracked: Object.keys(hist).length, with_recent: withRecent, api_calls: calls, minutes: +((Date.now() - t0) / 60000).toFixed(1), candidates: found };
-  writeFileSync(OUT, JSON.stringify(out));
-  console.log('tomato.gg Abfragen ok:', tomatoOk, 'Fehler:', tomatoFail, 'Fehlercodes:', JSON.stringify(tomatoErr), 'Recent-Werte genutzt:', tomatoUsed, 'Abstand am Ende ms:', tomatoGap);
-  if (process.env.GITHUB_STEP_SUMMARY) { const { appendFileSync } = await import('node:fs'); appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Scout-Ergebnis\n\n| | |\n|---|---|\n| Clans durchsucht | ${out.scanned_clans} |\n| deutschsprachig | ${out.german_clans} |\n| inaktiv oder Mini-Clan | ${out.target_clans} |\n| Vorauswahl | ${out.prefiltered} |\n| **Vorschläge** | **${found.length}** |\n| davon clanlos | ${found.filter(x => !x.clan).length} |\n| mit Recent-Wert | ${withRecent} |\n| Dauer | ${out.minutes} Min. |\n`); }
-  console.log('Fertig:', found.length, 'Kandidaten,', calls, 'Calls,', out.minutes, 'min, Limit-Treffer:', limited, 'übersprungen:', skipped);
 }
-main().then(()=>liveProgress.finish(true)).catch(async e => { console.error(e); await liveProgress.finish(false); process.exit(1); });
+main().then(result=>result==='skipped'?undefined:liveProgress.finish(true)).catch(async e => { console.error(e); await liveProgress.finish(false); process.exit(1); });
