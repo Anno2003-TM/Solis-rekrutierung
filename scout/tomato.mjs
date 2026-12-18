@@ -1,4 +1,5 @@
 // Public Tomato.gg 30-day stats only. Serial requests, checkpointed results and bounded retries.
+import {useOwnRecent,useOwnThousand} from './recent.mjs';
 export const TOMATO_STATE_VERSION=2;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const numeric=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x));
@@ -34,9 +35,10 @@ export function parseRecent(rec,ids){
   return {b,d,w:winKnown?w:null,total:total!==null&&total>=0?total:null};
 }
 export function summary(state){
-  const count={total:state.players.length,ok:0,unavailable:0,pending:0,missing:0,denied:0,requests:state.requests||0};
+  const count={total:state.players.length,ok:0,local:0,unavailable:0,pending:0,missing:0,denied:0,requests:state.requests||0};
   for(const p of state.players){
     if(p.tomato?.status==='ok')count.ok++;
+    else if(p.tomato?.status==='local')count.local++;
     else if(p.tomato?.status==='missing'){count.unavailable++;count.missing++}
     else if(p.tomato?.status==='denied'){count.unavailable++;count.denied++}
     else count.pending++;
@@ -54,14 +56,15 @@ function apply(p,rec,minimum,stamp){
   p.rb=rec.b;p.rdays=30;p.rsrc=rec.b>=minimum?'tomato.gg':null;
   p.rdpg=rec.b>=minimum?Math.round(rec.d/rec.b):null;
   p.rwr=rec.b>=minimum&&rec.w!==null?+(rec.w/rec.b*100).toFixed(2):null;
-  p.recent_at=new Date(stamp).toISOString();
+  p.recent_at=new Date(stamp).toISOString();p.tomato_at=p.recent_at;
   if(rec.total!==null){p.b30=rec.total;p.b30src='tomato.gg'}
   p.tomato={status:'ok'};
+  useOwnRecent(p);
 }
 // Letzte 1000 Gefechte (alle Stufen gezählt, DPG nur aus T10-Panzern)
 function applyK(p,rec,minimum){
-  if(!rec){delete p.kb;delete p.kdpg;delete p.kwr;delete p.ktotal;return}
-  p.kb=rec.b;p.ktotal=rec.total;
+  if(!rec){if(!useOwnThousand(p)){for(const k of ['kb','kdpg','kwr','ktotal','ksrc','kat'])delete p[k];}return}
+  p.kb=rec.b;p.ktotal=rec.total;p.ksrc='tomato.gg';p.kat=p.tomato_at;
   p.kdpg=rec.b>=minimum?Math.round(rec.d/rec.b):null;
   p.kwr=rec.b>=minimum&&rec.w!==null?+(rec.w/rec.b*100).toFixed(2):null;
 }
@@ -72,8 +75,8 @@ export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait
   // No parallel starts. Adhere to the documented 60 requests/minute maximum with a margin.
   const interval=Math.max(1400,Number(gap)||1400);
   const finish=reason=>{state.reason=reason;save(state);const c=summary(state);progress(c.total-c.pending,c.total,c);return c};
-  if(!key)return finish('missing-key');
   for(const p of state.players)if(!p.tomato)p.tomato={status:'pending',tries:0,nextAt:0};
+  if(!key)return finish(summary(state).pending?'missing-key':'complete');
   progress(state.players.length-summary(state).pending,state.players.length,summary(state));
   while(true){
     const pending=state.players.filter(p=>p.tomato?.status==='pending');
@@ -98,7 +101,7 @@ export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait
           applyK(p,kRaw?parseRecent(kRaw,ids):null,minBattles);
           // WN8 im Zeitraum (alle Stufen, von tomato berechnet)
           const per=o=>n(o?.overall?.battles)>=minBattles?n(o?.overall?.wn8):null;
-          p.rwn8=per(body?.data?.days?.['30']);p.kwn8=kRaw?per(kRaw):null;}
+          p.rwn8=per(body?.data?.days?.['30']);p.kwn8=p.ksrc==='tomato.gg'&&kRaw?per(kRaw):null;}
         else reason='invalid-response';
       }else if(status===404){
         authStreak=0;serviceStreak=0;

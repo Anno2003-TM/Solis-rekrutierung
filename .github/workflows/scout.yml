@@ -33,13 +33,13 @@ jobs:
           restore-keys: |
             solx-tomato-v2-
       - name: Warteschlangen-Tests
-        run: node --test scout/tomato.test.mjs
+        run: node --test scout/*.test.mjs
       - name: Clans scannen und Tomato.gg vervollständigen
         env:
           WG_APP_ID: 231fdd01df4c4b3118b5fc2603d8a467
           TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
           SCOUT_PROGRESS_TOKEN: ${{ github.token }}
-          SCOUT_RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '0 0,8,12,16,20 * * *' }}
+          SCOUT_RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '7 6,10,14,18,22 * * *' }}
         run: node scout/scout.mjs
         timeout-minutes: 340
       - name: Ergebnis und Abdeckungsstatus speichern

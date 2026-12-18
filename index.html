@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261218-wide">
+<link rel="stylesheet" href="solis.css?v=20261218-player-detail">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -47,7 +47,7 @@
   <div class="metric"><span class="metric-label">Inaktive / Mini-Clans</span><strong class="metric-value" id="metric-target">–</strong></div>
 </div>
 <div class="card table-card">
-  <div class="card-heading"><div><h3>Spielerliste</h3></div></div>
+  <div class="card-heading"><div><h3>Spielerliste</h3></div><details class="column-picker" id="scout-columns"><summary class="btn alt">Spalten</summary><div class="column-options"></div></details></div>
   <div class="filter-area">
     <div id="srun" class="card" style="display:none"></div>
     <div class="filter-row">
@@ -57,7 +57,7 @@
       <label class="recent-sample-filter">Recent-Gefechte min.<input type="number" id="sminrb" min="0" step="5" value="0" title="0 = kein Mindestwert; bei einem Wert werden Spieler ohne Recent-Daten ausgeblendet" aria-label="Mindestzahl an Recent-T10-Gefechten"></label>
       <div class="scout-filter-toggles"><label class="checkline"><input type="checkbox" id="snew" disabled> <span id="snew-label">Neu seit letztem Lauf</span></label><label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label></div>
     </div>
-    <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Alle Tier-X-Panzer (auch selten gespielte, Belohnungs- und Sammlerfahrzeuge) zählen gewichtet nach Gefechten. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert. „Neu“ heißt: nicht im letzten veröffentlichten Scout-Ergebnis enthalten. Die Datenbasis bewertet die Stichprobengröße, den Messzeitraum und das Alter der Werte, nicht das Können eines Spielers.</p></details></div>
+    <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Alle Tier-X-Panzer (auch selten gespielte, Belohnungs- und Sammlerfahrzeuge) zählen gewichtet nach Gefechten. Der Scout bevorzugt eigene Messungen, sobald ein ausreichender 30-Tage-Zeitraum vorliegt. Die 1.000-Gefechte-Werte stammen von Tomato.gg oder aus einer gekennzeichneten eigenen Stichprobe von 900–1.100 Gefechten. Eigene Messungen zeigen echte Zählerdifferenzen, keine geschätzten Einzelgefechte. Fehlt der Recent-Wert, zählt der Gesamtwert. „Neu“ heißt: nicht im letzten veröffentlichten Scout-Ergebnis enthalten. Die Datenbasis bewertet die Stichprobengröße, den Messzeitraum und das Alter der Werte, nicht das Können eines Spielers.</p></details></div>
     <p class="note" id="tomato-coverage" aria-live="polite" hidden></p>
     <p class="note bad" id="scout-sync-note" aria-live="polite" hidden></p>
     <p class="note" id="saction" aria-live="polite" hidden></p>
@@ -100,7 +100,7 @@
 <div class="card table-card">
 <div class="card-heading">
 <h3>Kandidatenliste</h3>
-<div class="row" style="margin-top:0">
+<div class="row" style="margin-top:0"><details class="column-picker" id="candidate-columns"><summary class="btn alt">Spalten</summary><div class="column-options"></div></details>
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
 <div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option><optgroup id="recruiter-options" label="Nach Rekrutierer"></optgroup></select></label><label class="checkline member-filter"><input type="checkbox" id="joined-only"> Bereits bei SOLX</label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p><p class="note" id="solx-roster-status" aria-live="polite"></p></div>
@@ -182,6 +182,7 @@
 <div class="row"><button class="btn" id="saveall2">Speichern</button></div>
 </section>
 </main>
+<dialog id="player-detail" class="player-detail" aria-labelledby="player-detail-title"><div class="detail-heading"><div><h2 id="player-detail-title"></h2><p class="note" id="player-detail-subtitle"></p></div><form method="dialog"><button class="btn alt" aria-label="Spielerdetails schließen">Schließen</button></form></div><div id="player-detail-content"></div></dialog>
 
 <script>
 {
@@ -239,10 +240,10 @@ function allTier10View(p){
 const sval=(p,k)=>k==='rdpg'?(hasRecent(p)?Number(p.rdpg):-1):k==='last'?(p.last||0):k==='name'?p.name.toLowerCase():k==='clan'?(p.clan?.tag||'~'+(p.prev?.tag||'')).toLowerCase():k==='status'?STATUS.indexOf(p.status):k==='contacted_by'?(p.contacted_by||'~').toLowerCase():(p[k]??-1);
 function sortRows(a,s){return [...a].sort((x,y)=>{if(s.k==='rdpg'&&recentRank(x)!==recentRank(y))return recentRank(y)-recentRank(x);const u=sval(x,s.k),v=sval(y,s.k);return (u<v?-1:u>v?1:0)*s.dir||String(x.name||'').localeCompare(String(y.name||''),'de')})}
 function markSort(id,s){document.querySelectorAll('#'+id+' th[data-s]').forEach(th=>{const active=th.dataset.s===s.k;th.classList.toggle('asc',active&&s.dir>0);th.classList.toggle('desc',active&&s.dir<0);th.setAttribute('aria-sort',active?(s.dir>0?'ascending':'descending'):'none')})}
-const WN_KEYS=['wn8','t10wn8','rwn8','kdpg','kb','kwr','kwn8','ktotal'];
+const WN_KEYS=['wn8','t10wn8','rwn8','kdpg','kb','kwr','kwn8','ktotal','ksrc','kat','tomato_at','own_recent'];
 function recentView(p){
   p=allTier10View(p);
-  {const sx=scoutIndex.get(String(p.id));if(sx){p={...p};for(const k of WN_KEYS)if(sx[k]!=null)p[k]=sx[k];}}
+  {const sx=scoutIndex.get(String(p.id));if(sx){p={...p};for(const k of WN_KEYS){if(sx[k]!=null||!['wn8','t10wn8'].includes(k))p[k]=sx[k];}}}
   const scoutValue=recentScoutIndex.get(String(p.id));
   if(!hasRecent(scoutValue))return p;
   if(recentRank(p)>recentRank(scoutValue))return p;
@@ -270,7 +271,8 @@ function recentReliability(p,now=Date.now()){
 function wnTag(v,label,title){v=Number(v);const c=v>=2900?'#7b3fd1':v>=2450?'#9b62e0':v>=2000?'#3d8fd6':v>=1600?'#3fa34d':v>=1200?'#8bbf3c':v>=900?'#d8a73a':'#c9503a';
   return '<span class="wn8" title="'+esc(title)+'" style="display:inline-block;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:6px;margin-top:3px;color:#fff;background:'+c+'">'+esc(label)+' '+fmt(v)+'</span>'}
 function kCell(p,list){
-  if(p.kdpg!=null&&Number.isFinite(Number(p.kdpg)))return '<b>'+fmt(Number(p.kdpg))+'</b><div class="small note">'+fmt(p.kb)+' T10-Gef.'+(p.kwr!=null?' · '+fmt(p.kwr,1)+' %':'')+'</div>';
+  const own=p.ksrc==='eigene Messung', source=own?'Eigene Messung'+(p.ktotal===1000?'':' · Näherung'):'tomato.gg', at=Number.isFinite(Date.parse(p.kat))?' · Stand '+new Date(p.kat).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
+  if(p.kdpg!=null&&Number.isFinite(Number(p.kdpg)))return '<b>'+fmt(Number(p.kdpg))+'</b><div class="small note">'+fmt(p.kb)+' T10-Gef.'+(p.kwr!=null?' · '+fmt(p.kwr,1)+' %':'')+'</div><div class="small note">'+esc(source+(own?' · '+fmt(p.ktotal)+' Gef. gesamt':'')+at)+'</div>';
   if(p.kb!=null)return '<span class="note">zu wenig T10</span><div class="small note">'+fmt(p.kb)+' T10-Gef.</div>';
   return list?'<span class="note" title="Nur für Spieler aus dem Scout">–</span>':'<span class="note">kommt mit nächstem Lauf</span>';
 }
@@ -471,7 +473,7 @@ function renderResults(){
     const{r}=judge(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
-      <div><h3 style="font-size:26px"><span class="result-player-name">${esc(p.name)}</span> ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
+      <div><h3 style="font-size:26px">${detailButton(p,"results")} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
       <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inList?`<button class="btn alt" disabled>Auf der Liste</button>`:`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -609,13 +611,14 @@ function renderList(){
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
+   <td class="player-cell">${detailButton(p,"list")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
-   <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8','WN8 letzte 30 Tage (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
+   <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
+  applyColumns('ctable','list');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
   // Claim the unassigned contact atomically; another recruiter may have claimed it since loading.
   const claim=async (c,forceContactStatus=false)=>{
@@ -912,9 +915,9 @@ window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
 async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
 async function loadTomatoCoverage(){
-  const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||x.total!==x.ok+x.pending+x.unavailable)return;
+  const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();const local=x.local??0;if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||!Number.isInteger(local)||x.total!==x.ok+x.pending+x.unavailable+local)return;
   const reason={'missing-key':'API-Schlüssel fehlt','authorization':'API-Zugriff verweigert','deadline':'Zeitgrenze des GitHub-Runners','retry-scheduled':'Wartezeit der API','request-rejected':'API-Anfrage abgelehnt'}[x.status];
-  el.textContent='Tomato.gg: '+fmt(x.ok)+' / '+fmt(x.total)+' Antworten'+(x.unavailable?' · '+fmt(x.unavailable)+' nicht verfügbar':'')+(x.pending?' · '+fmt(x.pending)+' offen – wird automatisch nachgeholt':' · Abfragen abgeschlossen')+(reason?' · '+reason:'')+(x.wg_missing?' · '+fmt(x.wg_missing)+' Wargaming-Statistiken fehlten':'');el.hidden=false;
+  el.textContent='Tomato.gg: '+fmt(x.ok)+' / '+fmt(x.total)+' Antworten'+(local?' · '+fmt(local)+' mit eigenen Recent-Werten / gespeicherten Tomato-Daten':'')+(x.unavailable?' · '+fmt(x.unavailable)+' nicht verfügbar':'')+(x.pending?' · '+fmt(x.pending)+' offen – wird automatisch nachgeholt':' · Abfragen abgeschlossen')+(reason?' · '+reason:'')+(x.wg_missing?' · '+fmt(x.wg_missing)+' Wargaming-Statistiken fehlten':'');el.hidden=false;
   }catch{/* Leave the last confirmed coverage unchanged. */}
 }
 const scoutUndoStack=[];
@@ -1007,10 +1010,11 @@ function renderScout(){
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
     `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':''}`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${comparisonAvailable&&p.new_since_last===true?'<span class="scout-new-badge" title="Nicht im letzten abgeschlossenen Scout-Ergebnis">Neu</span> ':''}${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
-   <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8','WN8 letzte 30 Tage (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
+   <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${comparisonAvailable&&p.new_since_last===true?'<span class="scout-new-badge" title="Nicht im letzten abgeschlossenen Scout-Ergebnis">Neu</span> ':''}${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
+   <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
    <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${known.has(p.id)?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
+  drawColumnPicker('stable',scoutMode==='poach'?'poach':'scout');applyColumns('stable',scoutMode==='poach'?'poach':'scout');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;try{await dismissScout(p)}catch(e){candidateMsg(e.message,true)}finally{renderScout()}});
@@ -1021,6 +1025,67 @@ fillRecentSample();$('sminrb').oninput=()=>{crit.rbmin=Math.max(0,Math.floor(Num
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};$('ssort').value=k;renderScout()};
 $('ctable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortC=sortC.k===k?{k,dir:-sortC.dir}:{k,dir:['name','clan','status','contacted_by'].includes(k)?1:-1};renderList()};
+
+/* Personal column visibility: independent for suggestions, poaching and candidates.
+   Name, workflow/status and action controls are always available. */
+const COLUMN_SCHEMA={
+ stable:[null,['rdpg','Recent-DPG'],['kdpg','DPG 1.000 Gef.'],['mdpg','Gesamt-DPG'],['wr','Siegrate'],['last','Aktivität'],['clan','Clan'],null],
+ ctable:[null,null,null,['de','Deutsch'],['rdpg','Recent-DPG'],['kdpg','DPG 1.000 Gef.'],['mdpg','Gesamt-DPG'],['wr','Siegrate'],['last','Aktivität'],['clan','Clan'],['note','Notiz'],null]
+};
+function columnPrefs(key){const v=load('columns.'+key,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+function applyColumns(table,key){
+  const prefs=columnPrefs(key),schema=COLUMN_SCHEMA[table],el=$(table);
+  for(const row of el.rows)for(const [i,cell] of Array.from(row.cells).entries()){
+    const item=schema[i];cell.toggleAttribute('data-col-hidden',!!item&&prefs[item[0]]===false);
+  }
+}
+function drawColumnPicker(table,key){
+  const el=$(table==='stable'?'scout-columns':'candidate-columns'),options=el.querySelector('.column-options');
+  // Do not replace active controls when a live Scout refresh redraws the table.
+  if(options.dataset.key===key)return;
+  options.dataset.key=key;
+  const prefs=columnPrefs(key);
+  options.innerHTML=COLUMN_SCHEMA[table].filter(Boolean).map(([id,label])=>'<label class="checkline"><input type="checkbox" data-col="'+id+'" '+(prefs[id]!==false?'checked':'')+'> '+esc(label)+'</label>').join('')+'<button class="btn alt" type="button" data-reset-cols>Alle anzeigen</button>';
+  options.onchange=e=>{const id=e.target.dataset.col;if(!id)return;const next=columnPrefs(key);next[id]=e.target.checked;save('columns.'+key,next);applyColumns(table,key)};
+  options.querySelector('[data-reset-cols]').onclick=()=>{save('columns.'+key,{});options.querySelectorAll('input').forEach(el=>el.checked=true);applyColumns(table,key)};
+}
+function detailButton(p,source){return '<button type="button" class="player-name player-detail-link" data-player-detail="'+esc(p.id)+'" data-player-source="'+esc(source)+'" title="Spielerdetails öffnen">'+esc(p.name)+'</button>'}
+function tomatoWnTitle(p,period){return 'WN8 letzte '+period+' (alle Stufen, tomato.gg)'+(Number.isFinite(Date.parse(p.tomato_at))?' · Stand '+new Date(p.tomato_at).toLocaleDateString('de-DE'):'')}
+function detailDate(value){return Number.isFinite(Date.parse(value))?new Date(value).toLocaleDateString('de-DE'):'–'}
+function detailMeasure(m){
+  if(!m)return '<td colspan="5" class="note">Noch keine ausreichende Messdauer</td>';
+  return '<td>'+fmt(m.days)+' Tage</td><td>'+fmt(m.all)+'</td><td>'+fmt(m.battles)+'</td><td>'+(m.battles>=15&&Number.isFinite(m.dp)?fmt(m.dp):'–')+'</td><td>'+esc(detailDate(m.at))+'</td>';
+}
+function detailTrend(data){
+  const series=(Array.isArray(data)?data:[]).filter(e=>Array.isArray(e)&&e.length>=4&&e.every(Number.isFinite)&&e[0]>=0&&e[0]<100000&&e[1]>=0&&e[2]>=15&&e[3]>=6&&e[3]<=8).slice(-14);
+  if(!series.length)return '<p class="note">Der Verlauf wird sichtbar, sobald mindestens eine vergleichbare 7-Tage-Messung mit 15 T10-Gefechten vorliegt.</p>';
+  const max=Math.max(1,...series.map(p=>p[1]));
+  return '<div class="detail-chart" role="list" aria-label="Eigener gleitender 7-Tage-DPG">'+series.map(([day,dpg,battles,span])=>{
+    const date=new Date(day*86400000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',timeZone:'UTC'}),info=date+': '+fmt(dpg)+' DPG, '+fmt(battles)+' T10-Gefechte in '+span+' Tagen';
+    return '<div class="detail-bar-col" role="listitem" title="'+esc(info)+'" aria-label="'+esc(info)+'"><span>'+fmt(dpg)+'</span><div class="detail-bar-track"><i style="height:'+Math.max(1,100*dpg/max)+'%"></i></div><small>'+esc(date)+'</small></div>';
+  }).join('')+'</div><p class="note">Je Messpunkt: die tatsächliche T10-DPG über ungefähr 7 Tage, keine Hochrechnung einzelner Gefechte.</p>';
+}
+function openPlayerDetail(id,source){
+  const shared=cands.find(c=>String(c.id)===id),sx=scoutIndex.get(id),check=last.find(c=>String(c.id)===id);
+  const base=(source==='list'?shared:source==='results'?check:sx)||shared||sx||check;if(!base)return;
+  const p=recentView(base),own=sx?.own_recent||p.own_recent||{},wins=own.windows||{},top=Array.isArray(sx?.top)?sx.top:Array.isArray(p.top)?p.top:[],clan=sx?sx.clan:p.clan;
+  const dlg=$('player-detail');
+  $('player-detail-title').textContent=p.name;
+  $('player-detail-subtitle').textContent=(clan?'['+clan.tag+'] '+(clan.name||''):'Clanlos')+' · '+(p.role?(ROLES[p.role]||p.role)+' · ':'')+lastPlain(p)+(shared?' · '+shared.status:'');
+  const metric=(label,value,extra='')=>'<div class="detail-metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+extra+'</div>';
+  const links='<a href="'+esc(tomato(p))+'" target="_blank" rel="noopener">Profil auf tomato.gg ↗</a>';
+  const recent=metric('T10-DPG Recent',hasRecent(p)?fmt(p.rdpg):'–','<small>'+esc([p.rsrc,p.rb!=null?fmt(p.rb)+' T10-Gef.':null,p.rdays?fmt(p.rdays)+' Tage':null,p.recent_at?'Stand '+detailDate(p.recent_at):null].filter(Boolean).join(' · '))+'</small>');
+  const thousand=metric('T10-DPG ~1.000 Gefechte',fmt(p.kdpg),'<small>'+esc(p.kdpg!=null?(p.ksrc||'tomato.gg')+' · '+fmt(p.ktotal??1000)+' Gef. gesamt'+(p.ksrc==='eigene Messung'&&p.ktotal!==1000?' (Näherung)':'')+(p.kat?' · Stand '+detailDate(p.kat):''):'Noch keine Daten')+'</small>');
+  $('player-detail-content').innerHTML='<div class="detail-metrics">'+recent+thousand+metric('T10-DPG gesamt',fmt(p.mdpg),'<small>'+fmt(p.mb)+' T10-Gefechte</small>')+metric('WN8 gesamt',fmt(p.wn8))+metric('Siegrate',p.wr!=null?fmt(p.wr,1)+' %':'–')+metric('Gefechte / 30 Tage',fmt(sx?.b30??p.b30),'<small>'+esc(sx?.b30src||p.b30src||'')+'</small>')+'</div>'+
+  '<div class="detail-section"><h3>Eigene Messungen</h3><div class="detail-table-scroll"><table class="detail-table"><thead><tr><th>Fenster</th><th>Zeitraum</th><th>Gef. gesamt</th><th>T10-Gef.</th><th>T10-DPG</th><th>Stand</th></tr></thead><tbody>'+[7,14,30].map(n=>'<tr><th>'+n+' Tage</th>'+detailMeasure(wins[n])+'</tr>').join('')+'<tr><th>~100 Gef.</th>'+detailMeasure(own.hundred)+'</tr><tr><th>~1.000 Gef.</th>'+detailMeasure(own.thousand)+'</tr></tbody></table></div><p class="note">Eigene Werte verwenden ausschließlich gemessene Differenzen. Bei ungefähr 100 bzw. 1.000 Gefechten ist die tatsächliche Gesamtstichprobe angegeben. Mindeststichprobe: 15 T10-Gefechte.</p></div>'+
+  '<div class="detail-section"><h3>DPG-Verlauf · 7-Tage-Messung</h3>'+detailTrend(own.trend)+'</div>'+
+  '<div class="detail-section"><h3>Meistgespielte Tier-X-Panzer (gesamt)</h3>'+(top.length?'<div class="detail-table-scroll"><table class="detail-table"><thead><tr><th>Panzer</th><th>Gefechte</th><th>DPG</th></tr></thead><tbody>'+top.map(t=>'<tr><td>'+esc(t.n)+'</td><td>'+fmt(t.b)+'</td><td>'+fmt(t.dpg)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="note">Keine Panzerstatistik verfügbar.</p>')+'</div><div class="detail-footer">'+links+'</div>';
+  if(!dlg.open)dlg.showModal();
+}
+function lastPlain(p){return p.last?'Letztes Gefecht '+new Date(p.last*1000).toLocaleDateString('de-DE'):'Letztes Gefecht unbekannt'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-player-detail]');if(b)openPlayerDetail(b.dataset.playerDetail,b.dataset.playerSource);});
+drawColumnPicker('ctable','list');drawColumnPicker('stable','scout');
+
 loadScout();
 
 /* Live-Status: GitHub confirms the run, the scout publishes aggregate work counts separately. */

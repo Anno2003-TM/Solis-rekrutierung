@@ -5,6 +5,7 @@ import { writeFileSync, readFileSync, existsSync, mkdirSync, renameSync } from '
 import { collectTomato, summary as tomatoSummary, TOMATO_STATE_VERSION } from './tomato.mjs';
 import { createProgress } from './progress.mjs';
 import { createHash } from 'node:crypto';
+import { HISTORY_DAYS, record, ownMeasurements, useOwnRecent, useOwnThousand, reuseTomato } from './recent.mjs';
 const STATS_SCOPE='all-tier10-v1';
 const liveProgress = createProgress();
 
@@ -266,6 +267,8 @@ async function main() {
   const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
   const today = Math.floor(Date.now() / 864e5);
   let wgMissing=0;
+  let previousPlayers=new Map();
+  try{const prior=JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8'));if(prior.tank_catalog===tankCatalog)previousPlayers=new Map((prior.candidates||[]).map(p=>[String(p.id),p]));}catch{}
   const eligible = (await pool(pre, 4, async a => {
     const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins,all.spotted,all.frags,all.dropped_capture_points' })).data?.[a.account_id];
     if (!Array.isArray(t)) {wgMissing++;return null;} // API failure must not write a false zero baseline.
@@ -274,30 +277,35 @@ async function main() {
     const wnAll = EXP.size ? wn8(wrows, EXP) : null, wnT10 = EXP.size ? wn8(wrows.filter(x => meta.has(String(x.id))), EXP) : null;
     for (const x of t) { const id = String(x.tank_id); if (!meta.has(id) || !x.all?.battles) continue;
       b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); }
-    const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today).sort((a,b)=>a[0]-b[0]);
-    h.push([today, b, d, w, a.statistics.all.battles, historyScope]); hist[a.account_id] = h;
-    const base = h.find(e => e[0] >= today - C.recentDays - 1 && e[5] === historyScope);
-    const allBase = h.find(e => e[0] >= today - C.recentDays - 1 && Number.isFinite(e[4]));
+    const observedAt=new Date().toISOString(), observedDay=Math.floor(Date.parse(observedAt)/864e5);
+    const h=record(hist[a.account_id],[observedDay,b,d,w,a.statistics.all.battles,historyScope,observedAt]);
+    if(!h){wgMissing++;return null;}
+    hist[a.account_id]=h;
+    const own=ownMeasurements(h,historyScope,C.recentMinBattles);
+    const base = h.find(e => e[0] >= observedDay - C.recentDays - 1 && e[5] === historyScope);
+    const allBase = h.find(e => e[0] >= observedDay - C.recentDays - 1 && Number.isFinite(e[4]));
     let rb = 0, rd = 0, rw = 0, rdays = 0;
-    if (base && today - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = today - base[0]; }
+    if (base && own?.days>=C.recentMinSpan && observedDay-base[0]<=own.days && observedDay - base[0] >= C.recentMinSpan) { rb = b - base[1]; rd = d - base[2]; rw = w - base[3]; rdays = observedDay - base[0]; }
     let src = 'eigene Messung', b30 = null, b30src = null;
     const sAll = a.statistics.all.battles;
-    if (allBase && sAll >= allBase[4] && today - allBase[0] >= C.recentMinSpan) { b30 = Math.round((sAll - allBase[4]) * 30 / (today - allBase[0])); b30src = 'eigene Messung'; }
+    if (allBase && sAll >= allBase[4] && observedDay - allBase[0] >= C.recentMinSpan && observedDay-allBase[0]<=own?.days) { b30 = Math.round((sAll - allBase[4]) * 30 / (observedDay - allBase[0])); b30src = observedDay-allBase[0]===30?'eigene Messung':'eigene Messung (hochgerechnet)'; }
     const hasRecent = rb >= C.recentMinBattles && rd >= 0 && rw >= 0 && rw <= rb;
     if (b < C.minMetaBattles) return null; // No lifetime DPG gate: Recent may be much stronger.
     const clP = clans[memberOf[a.account_id]], poachP = !clanlessSet.has(String(a.account_id)) && clP && !(clP.inactive || clP.mini);
     if (poachP && (b < C.poachT10Battles || d / b < C.poachT10Dpg)) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
-    return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
+    const player={ id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, tomato:{status:'pending',tries:0,nextAt:0}, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
-      wn8: wnAll, t10wn8: wnT10, b30, b30src, recent_at: hasRecent ? new Date().toISOString() : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
+      wn8: wnAll, t10wn8: wnT10, own_recent:own, b30, b30src, recent_at: hasRecent ? observedAt : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
       why: !cl ? 'clanlos' : cl.mini ? 'Mini-Clan' : cl.inactive ? 'Clan inaktiv' : 'aktiver Clan' };
+    useOwnRecent(player);useOwnThousand(player);reuseTomato(player,previousPlayers.get(String(player.id)),Date.parse(observedAt));
+    return player;
   })).filter(Boolean);
-  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
+  for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - HISTORY_DAYS); if (!hist[k].length) delete hist[k]; }
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});
   writeFileSync(HIST, JSON.stringify(hist)); // save own daily Tier-X measurements before external API work
   const snapshotInfo={stats_scope:STATS_SCOPE,tank_catalog:tankCatalog,tier10_count:meta.size,full_scan:full,criteria:C,scanned_clans:infos.length,german_clans:german.length,target_clans:targets.length,prefiltered:pre.length,tracked:Object.keys(hist).length,api_calls:calls,wg_missing:wgMissing,discovery_minutes:+((Date.now()-t0)/60000).toFixed(1)};
@@ -312,7 +320,7 @@ async function completeTomato(state){
   const coverage={updated_at:new Date().toISOString(),started_at:state.created_at,status:counts.pending?state.reason:'complete',...counts,wg_missing:state.info.wg_missing||0};
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});writeFileSync(STATUS_FILE,JSON.stringify(coverage));
   console.log('Tomato.gg-Abdeckung:',JSON.stringify(coverage));
-  if(process.env.GITHUB_STEP_SUMMARY){const {appendFileSync}=await import('node:fs');appendFileSync(process.env.GITHUB_STEP_SUMMARY,`## Tomato.gg-Abdeckung\n\n- Vollständige Antworten: ${counts.ok} / ${counts.total}\n- Nicht verfügbar: ${counts.unavailable} (404: ${counts.missing}, Zugriff verweigert: ${counts.denied})\n- Offen: ${counts.pending}\n- Status: ${coverage.status}\n- Wargaming-Statistik nicht abrufbar: ${coverage.wg_missing}\n`);}
+  if(process.env.GITHUB_STEP_SUMMARY){const {appendFileSync}=await import('node:fs');appendFileSync(process.env.GITHUB_STEP_SUMMARY,`## Tomato.gg-Abdeckung\n\n- Vollständige Antworten: ${counts.ok} / ${counts.total}\n- Eigene Daten / wiederverwendete Tomato-Werte: ${counts.local||0}\n- Nicht verfügbar: ${counts.unavailable} (404: ${counts.missing}, Zugriff verweigert: ${counts.denied})\n- Offen: ${counts.pending}\n- Status: ${coverage.status}\n- Wargaming-Statistik nicht abrufbar: ${coverage.wg_missing}\n`);}
   if(counts.pending){state.status='pending';checkpoint(state);throw new Error('Tomato.gg noch nicht vollständig: '+state.reason+'; automatisches Nachholen ab dem nächsten Lauf.');}
   const found=state.players.filter(p=>p.mb>=C.minMetaBattles&&(p.rdpg??p.mdpg)>=C.minMetaDpg).map(p=>{const{tomato,...row}=p;return {...row,tomato_status:tomato.status};}).sort((x,y)=>(y.rdpg??y.mdpg)-(x.rdpg??x.mdpg));
   const tankCatalog=state.info.tank_catalog;
