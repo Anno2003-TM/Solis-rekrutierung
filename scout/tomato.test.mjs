@@ -55,8 +55,13 @@ test('missing key and temporary upstream failure do not produce fake completion'
 test('last 1000 battles parsed when present, 400 falls back to 30 days',async()=>{
   const q=state([70]),s=sim(()=>response(200,{data:{days:{'30':rec},battles:{'1000':{overall:{battles:1000},tankStats:[{id:1,battles:100,dpg:3500,winrate:60}]}}}}));
   await collectTomato(q,s.opts);
-  assert.equal(q.players[0].kdpg,3500);assert.equal(q.players[0].kb,100);assert.equal(q.players[0].ktotal,1000);
+  assert.equal(q.players[0].kdpg,3500);assert.equal(q.players[0].rwn8,null);assert.equal(q.players[0].kb,100);assert.equal(q.players[0].ktotal,1000);
   let n=0;const q2=state([71]),s2=sim(()=>++n===1?response(400):good());
   const c=await collectTomato(q2,s2.opts);
   assert.equal(c.ok,1);assert.equal(q2.players[0].kdpg,undefined);
+});
+test('period WN8 taken from tomato overall',async()=>{
+  const q=state([80]),s=sim(()=>response(200,{data:{days:{'30':{overall:{battles:40,wn8:2500},tankStats:rec.tankStats}},battles:{'1000':{overall:{battles:1000,wn8:2300},tankStats:rec.tankStats}}}}));
+  await collectTomato(q,s.opts);
+  assert.equal(q.players[0].rwn8,2500);assert.equal(q.players[0].kwn8,2300);
 });

@@ -95,7 +95,10 @@ export async function collectTomato(state,{key,fetcher=fetch,clock=Date.now,wait
         if(rec){apply(p,rec,minBattles,clock());authStreak=0;serviceStreak=0;
           const kRaw=body?.data?.battles?.['1000'];
           if(useBattles&&!kShown){kShown=true;log('Tomato.gg 1000-Gefechte-Daten: '+(kRaw?'vorhanden':'fehlen (Schlüssel: '+Object.keys(body?.data?.battles||{}).join(',')+')'));}
-          applyK(p,kRaw?parseRecent(kRaw,ids):null,minBattles);}
+          applyK(p,kRaw?parseRecent(kRaw,ids):null,minBattles);
+          // WN8 im Zeitraum (alle Stufen, von tomato berechnet)
+          const per=o=>n(o?.overall?.battles)>=minBattles?n(o?.overall?.wn8):null;
+          p.rwn8=per(body?.data?.days?.['30']);p.kwn8=kRaw?per(kRaw):null;}
         else reason='invalid-response';
       }else if(status===404){
         authStreak=0;serviceStreak=0;

@@ -28,7 +28,22 @@ const C = {
   recentDays: 30,        // Zeitraum für Recent-DPG
   recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
   recentMinBattles: 15,  // mindestens X T10-Gefechte im Zeitraum
+  // Abwerben: Spieler aus aktiven deutschen Clans (strengerer Vorfilter, damit der Lauf nicht explodiert)
+  poachMinBattles: 5000, poachMinWr: 52, poachMinDpgAll: 2000, poachActiveDays: 7, poachMax: 6000, poachT10Dpg: 2600, poachT10Battles: 50,
 };
+
+// WN8 (Standardformel) aus Wargaming-Panzerstatistik und Erwartungswerten
+function wn8(rows, EXP) {
+  let b = 0, dmg = 0, spot = 0, frag = 0, def = 0, win = 0, eD = 0, eS = 0, eF = 0, eDef = 0, eW = 0;
+  for (const x of rows) { const e = EXP.get(String(x.id)); if (!e || !x.b) continue;
+    b += x.b; dmg += x.dmg; spot += x.spot; frag += x.frag; def += x.def; win += x.win;
+    eD += e.expDamage * x.b; eS += e.expSpot * x.b; eF += e.expFrag * x.b; eDef += e.expDef * x.b; eW += e.expWinRate / 100 * x.b; }
+  if (!b || !eD || !eW) return null;
+  const rD = dmg / eD, rS = spot / eS, rF = frag / eF, rDef = def / eDef, rW = win / eW;
+  const cW = Math.max(0, (rW - 0.71) / (1 - 0.71)), cD = Math.max(0, (rD - 0.22) / (1 - 0.22));
+  const cF = Math.max(0, Math.min(cD + 0.2, (rF - 0.12) / (1 - 0.12))), cS = Math.max(0, Math.min(cD + 0.1, (rS - 0.38) / (1 - 0.38))), cDef = Math.max(0, Math.min(cD + 0.1, (rDef - 0.10) / (1 - 0.10)));
+  return Math.round(980 * cD + 210 * cD * cF + 155 * cF * cS + 75 * cDef * cF + 145 * Math.min(1.8, cW));
+}
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0, lastStart = 0;
@@ -119,6 +134,12 @@ async function main() {
   const tankCatalog = createHash('sha256').update([...meta].sort().join(',')).digest('hex').slice(0,16);
   const historyScope = STATS_SCOPE+':'+tankCatalog;
   console.log('Alle Tier-X-Panzer:', meta.size);
+  // WN8-Erwartungswerte (modxvm), bei Ausfall letzte gespeicherte Kopie
+  const WN8F = new URL('../data/wn8exp.json', import.meta.url); let expJ = null;
+  try { const r = await fetch('https://static.modxvm.com/wn8-data-exp/json/wn8exp.json', { signal: AbortSignal.timeout(30000) }); if (r.ok) { const j = await r.json(); if (Array.isArray(j?.data) && j.data.length > 100) { expJ = j; mkdirSync(new URL('../data/', import.meta.url), { recursive: true }); writeFileSync(WN8F, JSON.stringify(j)); } } } catch (e) { console.warn('WN8-Erwartungswerte nicht abrufbar:', String(e).slice(0, 120)); }
+  if (!expJ && existsSync(WN8F)) try { expJ = JSON.parse(readFileSync(WN8F, 'utf8')); } catch {}
+  const EXP = new Map((expJ?.data || []).map(e => [String(e.IDNum), e]));
+  console.log('WN8-Erwartungswerte:', EXP.size, 'Panzer');
 
   // 2. Alle Clans auflisten
   // Liste der deutschen Clans wird zwischengespeichert; alle Clans durchsuchen nur einmal pro Woche
@@ -224,10 +245,19 @@ async function main() {
   const pre = Object.values(acc).filter(a => {
     if (!a) return false;
     const isLeaver = clanlessSet.has(String(a.account_id));
-    const cl = clans[memberOf[a.account_id]]; if (!isLeaver && (!cl || !(cl.inactive || cl.mini))) return false;
+    const cl = clans[memberOf[a.account_id]]; if (!isLeaver && !cl) return false;
     const s = a.statistics?.all; if (!s || s.battles < C.minBattles) return false;
+    if (!isLeaver && !(cl.inactive || cl.mini)) // aktiver Clan -> nur fürs Abwerben, strenger
+      return s.battles >= C.poachMinBattles && days(a.last_battle_time) <= C.poachActiveDays && s.wins / s.battles * 100 >= C.poachMinWr && s.damage_dealt / s.battles >= C.poachMinDpgAll;
     return days(a.last_battle_time) <= C.activeDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
   });
+  {
+    const isPoach = a => !clanlessSet.has(String(a.account_id)) && (c => c && !(c.inactive || c.mini))(clans[memberOf[a.account_id]]);
+    const poach = pre.filter(isPoach).sort((x, y) => y.statistics.all.damage_dealt / y.statistics.all.battles - x.statistics.all.damage_dealt / x.statistics.all.battles);
+    const drop = new Set(poach.slice(C.poachMax).map(a => a.account_id));
+    if (drop.size) for (let i = pre.length - 1; i >= 0; i--) if (drop.has(pre[i].account_id)) pre.splice(i, 1);
+    console.log('Abwerben (aktive Clans) im Vorfilter:', Math.min(poach.length, C.poachMax), 'von', poach.length);
+  }
   console.log('Vorfilter:', pre.length, 'Calls:', calls);
 
   phase('Spieler-Stats');
@@ -237,9 +267,11 @@ async function main() {
   const today = Math.floor(Date.now() / 864e5);
   let wgMissing=0;
   const eligible = (await pool(pre, 4, async a => {
-    const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins' })).data?.[a.account_id];
+    const t = (await api('tanks/stats/', { account_id: a.account_id, fields: 'tank_id,all.battles,all.damage_dealt,all.wins,all.spotted,all.frags,all.dropped_capture_points' })).data?.[a.account_id];
     if (!Array.isArray(t)) {wgMissing++;return null;} // API failure must not write a false zero baseline.
     let b = 0, d = 0, w = 0; const top = [];
+    const wrows = t.filter(x => x.all?.battles).map(x => ({ id: x.tank_id, b: x.all.battles, dmg: x.all.damage_dealt, spot: x.all.spotted || 0, frag: x.all.frags || 0, def: x.all.dropped_capture_points || 0, win: x.all.wins }));
+    const wnAll = EXP.size ? wn8(wrows, EXP) : null, wnT10 = EXP.size ? wn8(wrows.filter(x => meta.has(String(x.id))), EXP) : null;
     for (const x of t) { const id = String(x.tank_id); if (!meta.has(id) || !x.all?.battles) continue;
       b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); }
     const h = (hist[a.account_id] || []).filter(e => e[0] >= today - 65 && e[0] !== today).sort((a,b)=>a[0]-b[0]);
@@ -253,15 +285,17 @@ async function main() {
     if (allBase && sAll >= allBase[4] && today - allBase[0] >= C.recentMinSpan) { b30 = Math.round((sAll - allBase[4]) * 30 / (today - allBase[0])); b30src = 'eigene Messung'; }
     const hasRecent = rb >= C.recentMinBattles && rd >= 0 && rw >= 0 && rw <= rb;
     if (b < C.minMetaBattles) return null; // No lifetime DPG gate: Recent may be much stronger.
+    const clP = clans[memberOf[a.account_id]], poachP = !clanlessSet.has(String(a.account_id)) && clP && !(clP.inactive || clP.mini);
+    if (poachP && (b < C.poachT10Battles || d / b < C.poachT10Dpg)) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
     return { id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, tomato:{status:'pending',tries:0,nextAt:0}, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
-      b30, b30src, recent_at: hasRecent ? new Date().toISOString() : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
+      wn8: wnAll, t10wn8: wnT10, b30, b30src, recent_at: hasRecent ? new Date().toISOString() : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
       clanAct: cl ? { id: cl.clan_id, tag: cl.tag, name: cl.name, count: cl.count, active: cl.active, pct: +cl.pct.toFixed(1) } : null,
       prev: lv ? lv.from : null, left_day: lv ? lv.day : null, role: cl ? (roleOf[a.account_id] || null) : (lv?.role || null),
-      why: !cl ? 'clanlos' : cl.mini && !cl.inactive ? 'Mini-Clan' : cl.mini ? 'Mini-Clan' : 'Clan inaktiv' };
+      why: !cl ? 'clanlos' : cl.mini ? 'Mini-Clan' : cl.inactive ? 'Clan inaktiv' : 'aktiver Clan' };
   })).filter(Boolean);
   for (const k of Object.keys(hist)) { hist[k] = hist[k].filter(e => e[0] >= today - 65); if (!hist[k].length) delete hist[k]; }
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});
