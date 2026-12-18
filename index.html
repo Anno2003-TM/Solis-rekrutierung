@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261218-actions">
+<link rel="stylesheet" href="solis.css?v=20261218-refinements">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -53,11 +53,13 @@
       <label>Spieler oder Clan suchen<input id="sq" type="search" placeholder="Name oder Clan-Tag" aria-label="Suchen"></label>
       <label>Clanstatus<select id="stype" aria-label="Art"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select></label>
       <label>Sortierung<select id="ssort" aria-label="Sortierung"><option value="rdpg" selected>Recent-DPG</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste Meta-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></label>
+      <label class="recent-sample-filter">Recent-Gefechte min.<input type="number" id="sminrb" min="0" step="5" value="0" title="0 = kein Mindestwert; bei einem Wert werden Spieler ohne Recent-Daten ausgeblendet" aria-label="Mindestzahl an Recent-Meta-Gefechten"></label>
       <label class="checkline"><input type="checkbox" id="shide" checked> Bereits gelistete ausblenden</label>
     </div>
     <div class="scan-summary"><p class="note" id="sinfo" aria-live="polite">Scout-Daten werden geladen …</p><details class="scout-help"><summary>Wie sucht der Scout?</summary><p>Der Scout durchsucht jeden Morgen alle EU-Clans. Er findet aktive Spieler aus deutschsprachigen Clans, die inaktiv sind oder nur bis zu 3 Mitglieder haben, und Spieler, die einen deutschen Clan verlassen haben und jetzt clanlos sind. Die Einstellungen bestimmen, wer angezeigt wird. Den Recent-DPG der letzten 30 Tage holt der Scout von tomato.gg oder berechnet ihn aus täglichen Messungen. Fehlt der Recent-Wert, zählt der Gesamtwert.</p></details></div>
     <p class="note bad" id="scout-sync-note" aria-live="polite" hidden></p>
     <p class="note" id="saction" aria-live="polite" hidden></p>
+    <div class="scout-undo" id="scout-undo" hidden><span id="scout-undo-label" aria-live="polite"></span><button type="button" class="btn alt" id="scout-undo-button">Rückgängig</button></div>
   </div>
   <div class="scroll" tabindex="0" role="region" aria-label="Scout-Spielertabelle"><table class="stack" id="stable"><thead><tr><th data-s="name">Spieler</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th class="scout-action-heading" aria-label="Aktionen">Aktionen</th></tr></thead><tbody></tbody></table></div>
   <p class="table-empty" id="scout-empty" hidden>Keine passenden Spieler für diese Filter.</p>
@@ -99,7 +101,7 @@
 <div class="row" style="margin-top:0">
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
-<div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option></select></label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p></div>
+<div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option><optgroup id="recruiter-options" label="Nach Rekrutierer"></optgroup></select></label><label class="checkline member-filter"><input type="checkbox" id="joined-only"> Bereits bei SOLX</label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p><p class="note" id="solx-roster-status" aria-live="polite"></p></div>
 <div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">Meta-DPG recent</th><th data-s="mdpg">Meta-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
@@ -190,7 +192,8 @@ const CFG={
 /* ============================================== */
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
-const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100};
+const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
+const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
 const META_DEF=['60TP','AMX 50 B','Ashbringer','B-C 25 t','Bélier','BZ-75','BZT-70','Bzyg','Canopener','Chieftain','Coccodrillo','Concept 5','CS-63','Dravec','Durendal','E 100','E 50 M','EBR 105','Foch B','Hurricane','IS-4','IS-7','Maus','Obj. 140','Obj. 260','Obj. 268/4','Obj. 277','Obj. 279 (e)','Obj. 452K','Obj. 705A','Obj. 780','Obj. 907','S. Conqueror','Schwertwal','Stinger','Strv 103B','T110E3','T110E5','T57 Heavy','T95/FV4201','TVP T 50/51','Type 5 H','Type 71','Victorious','VK 72.01 K','Vz. 55','WZ-111 5A'];
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const TPL={
@@ -243,10 +246,11 @@ function recentCell(p,showDate=false){
   return '<b>'+fmt(Number(p.rdpg))+'</b>'+trendBadge(p)+(details.length?'<div class="small note">'+esc(details.join(' · '))+'</div>':'')+(date?'<div class="small note">'+esc(date)+'</div>':'');
 }
 
+const recentSampleMatches=(p,min)=>!(Number(min)>0)||(hasRecent(p)&&Number.isFinite(Number(p.rb))&&Number(p.rb)>=Number(min));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
-function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout'){renderScout();syncScoutWorkflow(true)}if(t==='list'){renderList();if(SHARED)syncList().then(renderList)}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory()});else loadHistory()}if(t==='msg')renderMsg()}
+function tab(t){if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout'){renderScout();syncScoutWorkflow(true);refreshSolxRoster()}if(t==='list'){renderList();if(SHARED)syncList().then(()=>{renderList();refreshSolxRoster()});else refreshSolxRoster()}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory();refreshSolxRoster()});else{loadHistory();refreshSolxRoster()}}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 document.querySelector('nav').addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -294,6 +298,45 @@ async function resolveNames(names){
 }
 async function fetchPlayers(names){return fetchByIds(await resolveNames(names))}
 async function accInfo(ids,fields){const out={};for(let i=0;i<ids.length;i+=100)Object.assign(out,(await api('account/info/',{account_id:ids.slice(i,i+100).join(','),fields})).data||{});return out}
+const SOLX_CLAN_ID=500163536, SOLX_ROSTER_TTL=120000;
+let solxRoster=null,solxRosterAt=0,solxRosterBusy=false,solxRosterError=false,solxStatusSyncError=false;
+const rosterFresh=()=>!!solxRoster&&Date.now()-solxRosterAt<5*60000;
+const isSolxMember=p=>rosterFresh()&&solxRoster.has(String(p.id));
+function renderRosterStatus(){
+  const el=$('solx-roster-status');if(!el)return;
+  if(!rosterFresh()){
+    el.textContent=solxRosterError?'SOLX-Mitgliedschaft derzeit nicht überprüfbar.':'SOLX-Mitgliedschaft wird geprüft …';
+    return;
+  }
+  const count=cands.filter(c=>isSolxMember(c)&&c.status!=='Aussortiert').length;
+  el.textContent='SOLX-Mitgliedschaft: '+fmt(count)+' Kandidaten im Clan · geprüft '+new Date(solxRosterAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+(solxRosterError?' · letzter erfolgreicher Stand':'')+(solxStatusSyncError?' · automatischer Statusabgleich derzeit nicht verfügbar':'');
+}
+async function refreshSolxRoster(force=false){
+  if(solxRosterBusy||document.hidden||(!force&&Date.now()-solxRosterAt<SOLX_ROSTER_TTL))return;
+  solxRosterBusy=true;
+  const before=solxRoster;let statusChanged=false;
+  try{
+    const j=await api('clans/info/',{clan_id:String(SOLX_CLAN_ID),fields:'clan_id,tag,members_count,members.account_id'});
+    const clan=j.data?.[SOLX_CLAN_ID];
+    if(!clan||Number(clan.clan_id)!==SOLX_CLAN_ID||String(clan.tag).toUpperCase()!=='SOLX'||!Array.isArray(clan.members)||!clan.members.length||!Number.isInteger(Number(clan.members_count))||clan.members.length!==Number(clan.members_count)||clan.members.some(m=>!Number.isSafeInteger(Number(m.account_id))||Number(m.account_id)<=0)||new Set(clan.members.map(m=>Number(m.account_id))).size!==clan.members.length)throw new Error('Unvollständige Clan-Mitgliederliste');
+    solxRoster=new Set(clan.members.map(m=>String(m.account_id)));solxRosterAt=Date.now();solxRosterError=false;
+    if(SHARED&&listLoaded&&workflowReady&&$('ckey').value.trim()){
+      try{const changes=await workflowRequest('rpc/solx_sync_membership','POST',{p_member_ids:[...solxRoster].map(Number),p_observed_at:new Date(solxRosterAt).toISOString()});
+        if(!changes||typeof changes!=='object')throw new Error('Statusabgleich nicht bestätigt');
+        solxStatusSyncError=false;if(Number(changes.changed)>0){statusChanged=true;await syncList();}
+      }catch{solxStatusSyncError=true}
+    }
+  }catch{solxRosterError=true}
+  finally{solxRosterBusy=false;renderRosterStatus()}
+  const changed=before!==solxRoster&&(!before||before.size!==solxRoster?.size||[...before].some(id=>!solxRoster.has(id)));
+  if((changed||statusChanged)&&$('scout').classList.contains('on'))renderScout();
+  if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList();
+  if($('overview').classList.contains('on')){renderOverview();loadHistory()}
+}
+const rosterTabActive=()=>['scout','list','overview'].some(id=>$(id).classList.contains('on'));
+setInterval(()=>{if(rosterTabActive())refreshSolxRoster()},SOLX_ROSTER_TTL);
+window.addEventListener('focus',()=>{if(rosterTabActive())refreshSolxRoster()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&rosterTabActive())refreshSolxRoster()});
 const clanCache=new Map();
 async function clanActivity(clanIds){
   const need=clanIds.filter(id=>!clanCache.has(+id));
@@ -460,7 +503,7 @@ async function addCand(p,status='Neu'){
   if(pendingAdds.has(p.id))return false;
   const by=me(),assign=status==='Angeschrieben';
   if(!by){candidateMsg('Bitte zuerst unter „Einstellungen“ deinen WoT-Namen eintragen.',true);return false}
-  const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:by,
+  const c={...p,clanAct:clanOf(p),status,note:'',added:Date.now(),added_by:by,updated_at:new Date().toISOString(),
     contacted_by:assign?by:null,contacted_at:assign?new Date().toISOString():null};
   pendingAdds.add(p.id);
   try{
@@ -482,14 +525,15 @@ async function addCand(p,status='Neu'){
     if(i<0)cands.push(saved);else cands[i]=saved;
     persist();
     candidateMsg(!inserted?`${p.name} war bereits auf der Liste. Die vorhandene Zuordnung bleibt erhalten.`:assign?`${p.name} wurde als angeschrieben von ${by} gespeichert.`:status==='Aussortiert'?`${p.name} wurde aussortiert.`:`${p.name} wurde zur Liste hinzugefügt.`);
-    return true;
+    return {candidate:saved,inserted};
   }catch(e){candidateMsg(e.message,true);return false}
   finally{pendingAdds.delete(p.id)}
 }
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
-$('flt').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
+$('flt').innerHTML+=ACTIVE_STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
 $('owner-filter').onchange=renderList;
+$('joined-only').onchange=renderList;
 $('candidate-query').oninput=renderList;
 const dt=s=>s?new Date(s).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
 function contactTxt(p){
@@ -500,19 +544,29 @@ function contactTxt(p){
   if(['Abgelehnt','Kein Interesse','Aufgenommen'].includes(p.status))return '–';
   return '<div class="recruiter-actions">'+(workflowReady&&p.status==='Neu'?'<button class="btn alt" data-reserve="'+p.id+'">Reservieren</button>':'')+claim+'</div>';
 }
-function ownerMatches(c,owner){return !owner||owner==='reserved'&&sameNick(c.reserved_by,me())||owner==='mine'&&sameNick(c.contacted_by,me())||owner==='free'&&!c.reserved_by&&!c.contacted_by}
-function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))&&ownerMatches(c,$('owner-filter').value)}
+function populateRecruiters(){
+  const select=$('owner-filter'),selected=select.value,people=new Map();
+  for(const p of cands)for(const nick of [p.reserved_by,p.contacted_by])if(nick)people.set(String(nick).toLowerCase(),String(nick));
+  const options=[...people.entries()].sort((a,b)=>a[1].localeCompare(b[1],'de')).map(([key,nick])=>'<option value="nick:'+esc(key)+'">'+esc(nick)+'</option>').join('');
+  $('recruiter-options').innerHTML=options;select.value=[...select.options].some(o=>o.value===selected)?selected:'';
+}
+function ownerMatches(c,owner){
+  return !owner||owner==='reserved'&&sameNick(c.reserved_by,me())||owner==='mine'&&sameNick(c.contacted_by,me())||owner==='free'&&!c.reserved_by&&!c.contacted_by||owner.startsWith('nick:')&&(sameNick(c.reserved_by,owner.slice(5))||sameNick(c.contacted_by,owner.slice(5)));
+}
+function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))&&ownerMatches(c,$('owner-filter').value)&&(!$('joined-only').checked||isSolxMember(c))}
 function renderList(){
+  populateRecruiters();renderRosterStatus();
+  if(cands.some(c=>c.status==='Probezeit')&&!Array.from($('flt').options).some(o=>o.value==='Probezeit'))$('flt').add(new Option('Probezeit (Altbestand)','Probezeit'));
   const f=$('flt').value,q=$('candidate-query').value.trim().toLowerCase(),ps=sortRows(cands.filter(c=>matchesCandidate(c,f,q)).map(recentView),sortC);markSort('ctable',sortC);
-  $('candidate-match-count').textContent=fmt(ps.length)+(ps.length===1?' Kandidat':' Kandidaten')+(q||f||$('owner-filter').value?' · gefiltert':'');
+  $('candidate-match-count').textContent=fmt(ps.length)+(ps.length===1?' Kandidat':' Kandidaten')+(q||f||$('owner-filter').value||$('joined-only').checked?' · gefiltert':'');
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
-   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}">${STATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></td>
+   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
-   <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${clanTxt(p)}${p.role?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
+   <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
@@ -570,12 +624,12 @@ function renderOverview(){
     ['Meine Reservierungen',all.filter(c=>sameNick(c.reserved_by,me())).length,'reserved',''],
     ['Meine Kontakte',all.filter(c=>sameNick(c.contacted_by,me())).length,'mine',''],
     ['Meine Gespräche',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Im Gespräch').length,'mine','Im Gespräch'],
-    ['Meine Probezeit',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Probezeit').length,'mine','Probezeit'],
+    ['Meine Aufnahmen',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Aufgenommen').length,'mine','Aufgenommen'],
     ['Ohne Zuordnung',all.filter(c=>!c.reserved_by&&!c.contacted_by&&c.status==='Neu').length,'free','Neu']
   ];
   $('personal-metrics').innerHTML=metrics.map(([label,count,owner,status])=>'<button class="metric personal-metric" data-owner="'+owner+'" data-filter-status="'+esc(status)+'"'+((!me()&&owner!=='free')||(!workflowReady&&owner==='reserved')?' disabled':'')+'><span class="metric-label">'+esc(label)+'</span><strong class="metric-value">'+(listLoaded?fmt(count):'–')+'</strong></button>').join('');
   $('personal-metrics').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-    $('owner-filter').value=b.dataset.owner;$('flt').value=b.dataset.filterStatus;$('candidate-query').value='';tab('list')
+    $('owner-filter').value=b.dataset.owner;$('flt').value=b.dataset.filterStatus;$('candidate-query').value='';$('joined-only').checked=false;tab('list')
   });
   const grouped=new Map();
   for(const c of cands){if(!c.contacted_by)continue;const key=c.contacted_by.toLowerCase(),a=grouped.get(key)||{name:c.contacted_by,total:0,open:0,joined:0};a.total++;if(['Angeschrieben','Im Gespräch','Probezeit'].includes(c.status))a.open++;if(c.status==='Aufgenommen')a.joined++;grouped.set(key,a)}
@@ -658,6 +712,7 @@ function draftUri(p,text){
   return 'solx-draft://open?account='+encodeURIComponent(p.id)+'&name='+encodeURIComponent(p.name)+'&text='+encodeURIComponent(draft);
 }
 async function openScoutDraft(p,text){
+  if(isSolxMember(p)){candidateMsg('Dieser Spieler ist bereits bei SOLX.',true);renderScout();return}
   if(!SHARED){openDraft(p,text);return}
   if(!listLoaded||!workflowReady||!me()){candidateMsg('Die gemeinsame Kandidatenliste ist noch nicht bestätigt. Bitte Clan-Passwort und WoT-Namen prüfen.',true);syncScoutWorkflow(true);return}
   // Recheck the single account before navigating to the external WoT protocol.
@@ -667,7 +722,7 @@ async function openScoutDraft(p,text){
     const rows=await sb('GET','?id=eq.'+encodeURIComponent(p.id)+'&select=id,status,reserved_by,contacted_by',null,undefined,controller.signal);
     if(!Array.isArray(rows))throw new Error('Kandidatenstatus nicht bestätigt. Bitte erneut versuchen.');
     const entry=rows[0];
-    if(blockedInScout(entry,me())||entry?.status==='Aussortiert'){
+    if(blockedInScout(entry,me())||['Aussortiert','Aufgenommen'].includes(entry?.status)){
       candidateMsg('Dieser Spieler ist inzwischen einem anderen Rekrutierer zugeordnet oder wurde aussortiert.',true);
       syncScoutWorkflow(true);return;
     }
@@ -789,7 +844,7 @@ async function syncScoutWorkflow(force=false){
     if(!listLoaded||!workflowReady){
       // Keep old-schema or invalid-key clients from issuing a failing request every three seconds.
       if(!force&&Date.now()-scoutLastFull<30000)return;
-      scoutLastFull=Date.now();await syncList();if(!listLoaded||!workflowReady)throw new Error('Live-Abgleich nicht verfügbar.');renderScout();
+      scoutLastFull=Date.now();await syncList();if(!listLoaded||!workflowReady)throw new Error('Live-Abgleich nicht verfügbar.');renderScout();refreshSolxRoster(true);
     }
     const events=await workflowRequest('candidate_history?select=event_id&order=event_id.desc&limit=1');
     if(!Array.isArray(events))throw new Error('Live-Abgleich nicht verfügbar.');
@@ -813,12 +868,70 @@ setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
 async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}recentScoutIndex=new Map((scout.candidates||[]).filter(hasRecent).map(p=>[String(p.id),{...p,recent_at:scout.generated_at}]));renderScout();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+const scoutUndoStack=[];
+const undoWindowMs=30000;
+function showScoutUndo(){
+  const now=Date.now();while(scoutUndoStack.length&&scoutUndoStack[0].expires<=now)scoutUndoStack.shift();
+  const entry=scoutUndoStack.at(-1),box=$('scout-undo');box.hidden=!entry;
+  if(entry)$('scout-undo-label').textContent=entry.name+' wurde aussortiert.'+(scoutUndoStack.length>1?' · '+scoutUndoStack.length+' Änderungen rückgängig machbar':'');
+}
+function rememberScoutDismiss(saved,previous){
+  if(SHARED&&!saved.updated_at)return;
+  scoutUndoStack.push({id:saved.id,name:saved.name,version:saved.updated_at,actor:me(),previous,expires:Date.now()+undoWindowMs});
+  showScoutUndo();setTimeout(showScoutUndo,undoWindowMs+30);
+}
+function upsertCandidateState(row){const i=cands.findIndex(c=>String(c.id)===String(row.id));if(i<0)cands.push(row);else cands[i]=row;persist()}
+const sameCandidateVersion=(c,entry)=>c&&c.status==='Aussortiert'&&c.updated_at===entry.version;
+async function dismissScout(p){
+  if(!p||!me())throw new Error('Bitte zuerst deinen WoT-Namen hinterlegen.');
+  if(isSolxMember(p))throw new Error('Dieser Spieler ist bereits bei SOLX.');
+  const c=cands.find(x=>x.id===p.id);
+  if(!c){const result=await addCand(p,'Aussortiert');if(result?.inserted)rememberScoutDismiss(result.candidate,null);return}
+  if(blockedInScout(c,me()))throw new Error('Dieser Kandidat ist bereits einem anderen Rekrutierer zugeordnet.');
+  const previous={status:c.status,reserved_by:c.reserved_by||null,reserved_at:c.reserved_at||null};
+  let saved;
+  if(SHARED){
+    if(!c.updated_at)throw new Error('Bitte Kandidatenliste neu laden.');
+    const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(c.id)+'&status=eq.'+encodeURIComponent(c.status)+'&updated_at=eq.'+encodeURIComponent(c.updated_at),{status:'Aussortiert',updated_by:me()},'return=representation');
+    if(!Array.isArray(rows)||!rows.length){await syncList();throw new Error('Der Kandidat wurde inzwischen geändert. Bitte erneut prüfen.')}
+    saved=fromRow(rows[0]);
+  }else saved={...c,status:'Aussortiert',reserved_by:null,reserved_at:null,updated_by:me(),updated_at:new Date().toISOString()};
+  upsertCandidateState(saved);rememberScoutDismiss(saved,previous);candidateMsg(p.name+' wurde aussortiert.');
+}
+$('scout-undo-button').onclick=async()=>{
+  showScoutUndo();const entry=scoutUndoStack.at(-1);if(!entry)return;
+  if(!sameNick(entry.actor,me())){candidateMsg('Nur der ursprüngliche Rekrutierer kann diese Aktion rückgängig machen.',true);return}
+  const b=$('scout-undo-button');b.disabled=true;
+  try{
+    if(SHARED){
+      const q='?id=eq.'+encodeURIComponent(entry.id)+'&status=eq.Aussortiert&updated_at=eq.'+encodeURIComponent(entry.version);
+      if(entry.previous){
+        const patch={status:entry.previous.status,updated_by:me(),...(workflowReady?{reserved_by:entry.previous.reserved_by,reserved_at:entry.previous.reserved_at}:{})};
+        const rows=await sb('PATCH',q,patch,'return=representation');
+        if(!Array.isArray(rows)||!rows.length){await syncList();throw new Error('Der Kandidat wurde inzwischen verändert. Rückgängig aus Sicherheitsgründen nicht möglich.')}
+        upsertCandidateState(fromRow(rows[0]));
+      }else{
+        // Only remove the exclusion marker we just inserted; never delete a real contact or reservation.
+        const rows=await sb('DELETE',q+'&contacted_by=is.null'+(workflowReady?'&reserved_by=is.null':''),null,'return=representation');
+        if(!Array.isArray(rows)||!rows.length){await syncList();throw new Error('Der Kandidat wurde inzwischen verändert. Rückgängig aus Sicherheitsgründen nicht möglich.')}
+        cands=cands.filter(c=>String(c.id)!==String(entry.id));persist();
+      }
+    }else{
+      const c=cands.find(x=>x.id===entry.id);
+      if(!sameCandidateVersion(c,entry))throw new Error('Der Kandidat wurde inzwischen verändert.');
+      if(entry.previous)upsertCandidateState({...c,...entry.previous,updated_at:new Date().toISOString()});else{cands=cands.filter(x=>x.id!==entry.id);persist()}
+    }
+    const i=scoutUndoStack.indexOf(entry);if(i>=0)scoutUndoStack.splice(i,1);
+    candidateMsg(entry.name+' wurde wiederhergestellt.');
+  }catch(e){candidateMsg(e.message,true)}
+  finally{b.disabled=false;showScoutUndo();renderScout()}
+};
 function renderScout(){
   if(!scout)return;
-  const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>c.status==='Aussortiert'||blockedInScout(c,me())).map(c=>c.id)),hide=$('shide').checked;
+  const known=new Set(cands.map(c=>c.id)),out=new Set(cands.filter(c=>['Aussortiert','Aufgenommen'].includes(c.status)||blockedInScout(c,me())).map(c=>c.id)),hide=$('shide').checked;
   const okClan=p=>!p.clan||p.why==='Mini-Clan'||(p.clanAct&&p.clanAct.pct<crit.inact);
   const q=$('sq').value.trim().toLowerCase(),ty=$('stype').value;
-  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q)))),sortS);
+  const ps=sortRows(scout.candidates.filter(p=>(p.rdpg??p.mdpg)>=crit.dpg&&p.mb>=crit.t10b&&p.wr>=crit.wr&&days(p.last)<=crit.days&&(p.b30==null||p.b30>=(crit.b30||0))&&okClan(p)&&recentSampleMatches(p,crit.rbmin)&&!isSolxMember(p)&&!out.has(p.id)&&(!hide||!known.has(p.id))&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q)))),sortS);
   markSort('stable',sortS);
   $('scnt').textContent=ps.length?fmt(ps.length):'';
   $('metric-matching').textContent=scout.missing?'–':fmt(ps.length);
@@ -828,7 +941,7 @@ function renderScout(){
   $('metric-target').textContent=fmt(scout.target_clans);
   $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG · Clan unter ${fmt(crit.inact)} % aktiv.`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG · Clan unter ${fmt(crit.inact)} % aktiv.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}`;
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${cpBtns(p)}${known.has(p.id)?' <span class="v warn">auf der Liste</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc(p.top.map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div></td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen':'30 Tage: noch keine Daten'}</div></td>
@@ -836,10 +949,11 @@ function renderScout(){
    <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${known.has(p.id)?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
-  $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;const c=cands.find(x=>x.id===p.id);
-    if(c){if(c.reserved_by&&!sameNick(c.reserved_by,me())){candidateMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.',true);return}const old=c.status;c.status='Aussortiert';if(!await saveCand(c,['status']))c.status=old;persist()}else await addCand(p,'Aussortiert');renderScout()});
+  $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;try{await dismissScout(p)}catch(e){candidateMsg(e.message,true)}finally{renderScout()}});
 }
 $('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
+function fillRecentSample(){$('sminrb').value=Math.max(0,Number(crit.rbmin)||0)}
+fillRecentSample();$('sminrb').oninput=()=>{crit.rbmin=Math.max(0,Math.floor(Number($('sminrb').value)||0));save('crit',crit);renderScout()};
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};$('ssort').value=k;renderScout()};
 $('ctable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortC=sortC.k===k?{k,dir:-sortC.dir}:{k,dir:['name','clan','status','contacted_by'].includes(k)?1:-1};renderList()};
@@ -946,7 +1060,7 @@ const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_b30:'b30',c_noclan
 function fillCrit(){for(const[i,k]of Object.entries(cf))$(i).value=crit[k]}
 fillCrit();
 for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults();renderScout()};
-$('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();$('setst').textContent='Zurückgesetzt.'};
+$('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();fillRecentSample();renderScout();$('setst').textContent='Zurückgesetzt.'};
 $('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
 $('ckey').value=load('ckey','');$('ckey').oninput=()=>{save('ckey',$('ckey').value.trim());if(SHARED){listLoaded=false;workflowReady=false;scoutEventCursor=null}};
 if(!SHARED){$('ckeybox').style.display='none'}else{$('iocard').style.display='none'}
@@ -962,7 +1076,8 @@ $('saveall').onclick=async()=>{
 };
 $('saveall2').onclick=()=>{$('saveall').click();$('saveall').scrollIntoView({behavior:'smooth',block:'center'})};
 persist();
-if(SHARED&&$('ckey').value)syncList().then(()=>renderScout());
+if(SHARED&&$('ckey').value)syncList().then(()=>{renderScout();if(rosterTabActive())refreshSolxRoster(true)});
+else if($('scout').classList.contains('on'))refreshSolxRoster();
 if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
 }
 </script>
