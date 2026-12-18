@@ -340,3 +340,7 @@ td.n .small { white-space: normal; }
 .recent-quality.medium,.recent-quality.low { color:var(--gold-text); border-color:color-mix(in srgb,var(--sun) 30%,var(--line)); }
 .recent-quality.stale,.recent-quality.legacy { color:var(--mute); border-style:dashed; }
 @media (max-width:720px){ .scout-filter-toggles { flex:1 0 100%; justify-content:flex-start; gap:8px 12px; } .filter-row .scout-filter-toggles .checkline { margin:2px 0; } }
+
+/* Clan-Namen einzeilig, Clan-Spalte nicht zusammenquetschen */
+.clan-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#ctable td:has(.clan-name),#stable td:has(.clan-name),#ctable td:has(.ok),#stable td:has(.ok){min-width:160px}

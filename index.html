@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261218-new-recent">
+<link rel="stylesheet" href="solis.css?v=20261218-clanname">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -443,7 +443,7 @@ const vb=p=>{const{verdict:[c,t]}=judge(p);return`<span class="v ${c}">${t}</spa
 const cls=(ok,soft)=>ok?'ok':soft?'warn':'bad';
 const tomato=p=>`https://tomato.gg/stats/EU/${encodeURIComponent(p.name)}=${p.id}`;
 const lastTxt=p=>{const d=days(p.last);return d==null?'–':d===0?'heute':d===1?'gestern':`vor ${d} Tagen`};
-const clanNameLine=c=>c?.name?`<div class="note">${esc(c.name)}</div>`:'';
+const clanNameLine=c=>c?.name?`<div class="note clan-name" title="${esc(c.name)}">${esc(c.name)}</div>`:'';
 const clanTxt=p=>{if(!p.clan)return'<span class="ok">clanlos</span>'+(p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]</div>${clanNameLine(p.prev)}`:'');const ca=clanOf(p);return`<b>[${esc(p.clan.tag)}]</b>${clanNameLine(p.clan.name?p.clan:ca)}`+(ca?`<div class="small ${ca.pct<crit.inact?'ok':'note'}">${fmt(ca.active)}/${fmt(ca.count)} aktiv${ca.pct<crit.inact?', inaktiv':''}</div>`:'')};
 const langTxt=p=>p.de?'<span class="ok">Deutsch bestätigt</span>':p.lang?`Spiel auf ${esc(p.lang.toUpperCase())}`:'Sprache im Gespräch klären';
 
