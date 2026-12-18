@@ -29,7 +29,7 @@ const C = {
   recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
   recentMinBattles: 15,  // mindestens X T10-Gefechte im Zeitraum
   // Abwerben: Spieler aus aktiven deutschen Clans (strengerer Vorfilter, damit der Lauf nicht explodiert)
-  poachMinBattles: 5000, poachMinWr: 52, poachMinDpgAll: 2000, poachActiveDays: 7, poachMax: 6000, poachT10Dpg: 2600, poachT10Battles: 50,
+  poachMinBattles: 5000, poachMinWr: 0, poachSkipRoles: ['commander','executive_officer','personnel_officer'], poachMinDpgAll: 2000, poachActiveDays: 7, poachMax: 6000, poachT10Dpg: 2600, poachT10Battles: 50,
 };
 
 // WN8 (Standardformel) aus Wargaming-Panzerstatistik und Erwartungswerten
@@ -248,7 +248,7 @@ async function main() {
     const cl = clans[memberOf[a.account_id]]; if (!isLeaver && !cl) return false;
     const s = a.statistics?.all; if (!s || s.battles < C.minBattles) return false;
     if (!isLeaver && !(cl.inactive || cl.mini)) // aktiver Clan -> nur fürs Abwerben, strenger
-      return s.battles >= C.poachMinBattles && days(a.last_battle_time) <= C.poachActiveDays && s.wins / s.battles * 100 >= C.poachMinWr && s.damage_dealt / s.battles >= C.poachMinDpgAll;
+      return !C.poachSkipRoles.includes(roleOf[a.account_id]) && s.battles >= C.poachMinBattles && days(a.last_battle_time) <= C.poachActiveDays && s.wins / s.battles * 100 >= C.poachMinWr && s.damage_dealt / s.battles >= C.poachMinDpgAll;
     return days(a.last_battle_time) <= C.activeDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
   });
   {
