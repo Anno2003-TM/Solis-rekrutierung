@@ -6,6 +6,7 @@ import { collectTomato, summary as tomatoSummary, TOMATO_STATE_VERSION } from '.
 import { createProgress } from './progress.mjs';
 import { createHash } from 'node:crypto';
 import recruitment from './recruitment.js';
+import requirements from './requirements.js';
 import { HISTORY_DAYS, record, ownMeasurements, useOwnRecent, useOwnThousand, reuseTomato } from './recent.mjs';
 import { QUALITY_VERSION, createAudit, auditBatch, batchProblems, discoveryIssues, finalIssues, validAccount, validClan, validTanks, id, whole } from './quality.mjs';
 const STATS_SCOPE='all-tier10-v1';
@@ -21,6 +22,7 @@ const C = {
   minWr: 45,             // Vorfilter Siegrate gesamt (%)
   minBattles: 3000,      // Vorfilter Gefechte gesamt
   minDpgAll: 1500,       // Vorfilter DPG gesamt
+  candidateActiveDays: 14, // Kandidaten-Vorfilter, unabhängig vom Aktivitätsmaß der Clans
   activeDays: 14,        // aktiv = letztes Gefecht vor höchstens X Tagen
   inactivePct: 70,       // Sammel-Grenze: Clans unter X % Aktivität (die Webseite filtert genauer)
   leaverDays: 60,        // Clan-Verlasser so viele Tage weiter beobachten
@@ -135,10 +137,33 @@ function isGerman(c) {
 const now = Date.now() / 1000;
 const days = ts => ts ? (now - ts) / 86400 : 1e9;
 
+// Read only the non-sensitive collection bounds. GitHub never receives a clan password.
+async function updateCollectionBounds(){
+  let values=null;
+  try{
+    const url=process.env.SCOUT_REQUIREMENTS_URL,key=process.env.SCOUT_REQUIREMENTS_PUBLIC_KEY;
+    if(url&&key){
+      const res=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(15000)});
+      if(res.ok)values=await res.json();
+    }
+  }catch{}
+  const bounds=requirements.collectionBounds(values);
+  if(bounds){Object.assign(C,bounds);return values;}
+  // Keep the broader previously collected bounds during an outage / pre-migration.
+  const old=prior?.criteria;
+  if(old){
+    for(const k of ['minMetaDpg','minMetaBattles','poachT10Dpg','poachT10Battles'])if(Number.isFinite(old[k])&&old[k]>=0)C[k]=Math.min(C[k],old[k]);
+    for(const k of ['inactivePct','poachActiveDays','candidateActiveDays'])if(Number.isFinite(old[k]))C[k]=Math.max(C[k],old[k]);
+  }
+  console.warn('Zentrale Scout-Vorgaben nicht erreichbar; bewährte Suchgrenzen bleiben erhalten.');
+  audit.warnings.push('Zentrale Anforderungen nicht abrufbar; bisherige Scout-Suchgrenzen gelten.');
+  return null;
+}
 async function main() {
   const t0 = Date.now();
   const pending=readCheckpoint();
   if(pending){console.log('Tomato.gg wird fortgesetzt:',tomatoSummary(pending));liveProgress.mode(pending.info.full_scan);await completeTomato(pending);return;}
+  const centralBounds=await updateCollectionBounds();
   if(process.env.SCOUT_RETRY_ONLY==='true'){
     // A scheduled retry may replace an older queued push in GitHub's concurrency group.
     // If no queue was restored but there is unfinished coverage, an old-format result,
@@ -147,7 +172,7 @@ async function main() {
     try{prior=JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8'));}catch{}
     try{coverage=JSON.parse(readFileSync(STATUS_FILE,'utf8'));}catch{}
     const fresh=prior?.stats_scope===STATS_SCOPE&&prior?.tomato?.status==='complete'&&Date.now()-Date.parse(prior.generated_at)<24*3600000;
-    if(fresh&&priorQuality?.status==='verified'&&priorQuality.last_confirmed_at===prior.generated_at&&!(Number(coverage?.pending)>0)){console.log('Keine offene Tomato-Warteschlange.');return 'skipped';}
+    if(fresh&&priorQuality?.status==='verified'&&priorQuality.last_confirmed_at===prior.generated_at&&!(Number(coverage?.pending)>0)&&(!centralBounds||requirements.covers(prior.criteria,centralBounds))){console.log('Keine offene Tomato-Warteschlange.');return 'skipped';}
     console.log('Kein aktueller kompletter Stand oder Zwischenstand vorhanden – Scout startet automatisch neu.');
   }
   if(process.env.MAX_PAGES)block(['Testlauf mit begrenzter Seitenzahl wird nicht veröffentlicht']);
@@ -295,7 +320,7 @@ async function main() {
     const s = a.statistics?.all; if (!s || s.battles < C.minBattles) return false;
     if (!isLeaver && !(cl.inactive || cl.mini)) // aktiver Clan -> nur fürs Abwerben, strenger
       return !C.poachSkipRoles.includes(roleOf[a.account_id]) && s.battles >= C.poachMinBattles && days(a.last_battle_time) <= C.poachActiveDays && s.wins / s.battles * 100 >= C.poachMinWr && s.damage_dealt / s.battles >= C.poachMinDpgAll;
-    return days(a.last_battle_time) <= C.activeDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
+    return days(a.last_battle_time) <= C.candidateActiveDays && s.wins / s.battles * 100 >= C.minWr && s.damage_dealt / s.battles >= C.minDpgAll;
   });
   {
     const isPoach = a => !clanlessSet.has(String(a.account_id)) && (c => c && !(c.inactive || c.mini))(clans[memberOf[a.account_id]]);
@@ -363,13 +388,14 @@ async function main() {
 
 async function completeTomato(state){
   phase('Tomato.gg-Recent');
-  const counts=await collectTomato(state,{key:process.env.TOMATO_API_KEY||'',deadline:DEADLINE,minBattles:C.recentMinBattles,save:checkpoint,progress:(done,total)=>prog(done,total)});
+  const counts=await collectTomato(state,{key:process.env.TOMATO_API_KEY||'',deadline:DEADLINE,minBattles:state.info.criteria?.recentMinBattles??C.recentMinBattles,save:checkpoint,progress:(done,total)=>prog(done,total)});
   const coverage={updated_at:new Date().toISOString(),started_at:state.created_at,status:counts.pending?state.reason:'complete',...counts,wg_missing:state.info.wg_missing||0};
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});atomic(STATUS_FILE,coverage);
   console.log('Tomato.gg-Abdeckung:',JSON.stringify(coverage));
   if(process.env.GITHUB_STEP_SUMMARY){const {appendFileSync}=await import('node:fs');appendFileSync(process.env.GITHUB_STEP_SUMMARY,`## Tomato.gg-Abdeckung\n\n- Vollständige Antworten: ${counts.ok} / ${counts.total}\n- Eigene Daten / wiederverwendete Tomato-Werte: ${counts.local||0}\n- Nicht verfügbar: ${counts.unavailable} (404: ${counts.missing}, Zugriff verweigert: ${counts.denied})\n- Offen: ${counts.pending}\n- Status: ${coverage.status}\n- Wargaming-Statistik nicht abrufbar: ${coverage.wg_missing}\n`);}
   if(counts.pending){state.status='pending';checkpoint(state);report('pending',['Tomato.gg: '+counts.pending+' offene Abfragen'],{...counts,groups:state.info.discovery_quality.groups},state.info.discovery_quality.warnings);throw new Error('Tomato.gg noch nicht vollständig: '+state.reason+'; automatisches Nachholen ab dem nächsten Lauf.');}
-  const found=state.players.filter(p=>p.mb>=C.minMetaBattles&&(p.rdpg??p.mdpg)>=C.minMetaDpg).map(p=>{const{tomato,...row}=p;return {...row,tomato_status:tomato.status};}).sort((x,y)=>(y.rdpg??y.mdpg)-(x.rdpg??x.mdpg));
+  const scanCriteria=state.info.criteria||C;
+  const found=state.players.filter(p=>p.mb>=scanCriteria.minMetaBattles&&(p.rdpg??p.mdpg)>=scanCriteria.minMetaDpg).map(p=>{const{tomato,...row}=p;return {...row,tomato_status:tomato.status};}).sort((x,y)=>(y.rdpg??y.mdpg)-(x.rdpg??x.mdpg));
   const tankCatalog=state.info.tank_catalog;
   // Compare only like-for-like Recent-DPG observations from the last successful run.
   const OUT = new URL('../scout.json', import.meta.url);

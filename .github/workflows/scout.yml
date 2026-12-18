@@ -41,6 +41,8 @@ jobs:
         env:
           WG_APP_ID: 231fdd01df4c4b3118b5fc2603d8a467
           TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
+          SCOUT_REQUIREMENTS_URL: https://fexpluhacyhhiypkmadl.supabase.co/rest/v1/rpc/solx_scout_requirements
+          SCOUT_REQUIREMENTS_PUBLIC_KEY: sb_publishable_qzIh5qJZnRf9KlB8FFt2dw_eLJ7avux
           SCOUT_PROGRESS_TOKEN: ${{ github.token }}
           SCOUT_RETRY_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '7 6,10,14,18,22 * * *' }}
         run: node scout/scout.mjs

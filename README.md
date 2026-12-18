@@ -19,3 +19,7 @@ Daten: offizielle Wargaming-API (api.worldoftanks.eu).
 - `index.html`: nur das HTML-Gerüst
 - `app.js`: die ganze Seitenlogik. Nach Änderungen die Versionsnummer in `<script src="app.js?v=...">` in index.html hochsetzen, sonst laden Browser die alte Datei aus dem Cache.
 - `solis.css`: Design (gleiches Prinzip mit `?v=`)
+
+## Gemeinsame Clan-Anforderungen
+
+`supabase-clan-requirements.sql` einmal im SQL Editor des bestehenden Projekts ausführen. Die Migration ändert weder Kandidaten noch das Clan-Passwort. Startwert 2.500 T10-DPG. In **Einstellungen → Clan-Anforderungen** werden Änderungen ausdrücklich für alle gespeichert; gleichzeitige Änderungen werden erkannt. Der bestehende Clan-Schlüssel berechtigt zum Lesen und Speichern, der eingegebene WoT-Name ist keine separate Authentifizierung. Der Scout liest ausschließlich öffentliche numerische Suchgrenzen ohne Clan-Passwort. Gelockerte Suchgrenzen werden nach dem nächsten vollständigen Lauf wirksam; weiterhin gelten technische Vorfilter des Scouts (z. B. Mindest-Gefechte gesamt und Gesamt-DPG).

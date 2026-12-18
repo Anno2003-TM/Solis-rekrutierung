@@ -11,7 +11,9 @@ const recruitment=globalThis.SOLXRecruitment;
 const API='https://api.worldoftanks.eu/wot/';
 const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Abgelehnt','Kein Interesse','Aussortiert'];
 const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
-const DEF={dpg:2500,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
+const requirements=globalThis.SOLXRequirements;
+const DEF=requirements.DEFAULTS;
+const SHARED=!!(CFG.sbUrl&&CFG.sbKey);
 const T10_SCOPE='all-tier10-v1', LEGACY_SCOPE='old-meta-v1';
 const LEGACY_RECRUITMENT_DEFAULTS={
   "Im Clan": [
@@ -39,8 +41,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const load=(k,d)=>{try{const v=localStorage.getItem('solx.'+k);return v?JSON.parse(v):d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}};
-let crit=Object.assign({},DEF,load('crit',{}));
-if(load('dpg-policy',0)!==2500){crit.dpg=2500;save('crit',crit);save('dpg-policy',2500);}
+let centralRow=requirements.parseRow(load('clan-requirements',null));
+let crit=SHARED?{...(centralRow?.values||DEF)}:(requirements.validate({...DEF,...load('crit',{})})||{...DEF});
+let viewRecentMin=Math.max(0,Math.min(10000,Math.floor(Number(load('scout-view-rbmin',load('crit',{}).rbmin||0))||0)));
+const scoutCriteria=()=>requirements.view(crit,viewRecentMin);
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
 /* Clan-Ränge */
@@ -121,7 +125,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* Tabs */
 let scoutMode='normal';
-function tab(t){const tn=t;scoutMode=t==='poach'?'poach':'normal';if(t==='poach')t='scout';if(t==='set')readRecruitmentCompatibility();if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tn));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout'){renderScout();syncScoutWorkflow(true);refreshSolxRoster()}if(t==='list'){renderList();if(SHARED)syncList().then(()=>{renderList();refreshSolxRoster()});else refreshSolxRoster()}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory();refreshSolxRoster()});else{loadHistory();refreshSolxRoster()}}if(t==='msg')renderMsg()}
+function tab(t){const tn=t;scoutMode=t==='poach'?'poach':'normal';if(t==='poach')t='scout';if(t==='set'){readRecruitmentCompatibility();loadClanRequirements();}if(t==='set'&&($('appid').value||CFG.appId)&&!$('metagrid').children.length)renderMeta();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tn));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));if(t==='scout'){renderScout();syncScoutWorkflow(true);refreshSolxRoster()}if(t==='list'){renderList();if(SHARED)syncList().then(()=>{renderList();refreshSolxRoster()});else refreshSolxRoster()}if(t==='overview'){renderOverview();if(SHARED)syncList().then(()=>{renderOverview();loadHistory();refreshSolxRoster()});else{loadHistory();refreshSolxRoster()}}if(t==='msg')renderMsg()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 document.querySelector('nav').addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -310,7 +314,6 @@ function renderResults(){
 }
 
 /* Kandidaten (gemeinsam über Supabase, sonst lokal) */
-const SHARED=!!(CFG.sbUrl&&CFG.sbKey);
 const me=()=>$('me').value.trim();
 let workflowReady=!SHARED, listLoaded=!SHARED, historyFilter=null;
 const sameNick=(a,b)=>!!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();
@@ -900,7 +903,7 @@ function renderScout(){
   const revisitBy=new Map(cands.filter(isRevisit).map(c=>[String(c.id),c]));
   const known=new Set(cands.filter(c=>!revisitBy.has(String(c.id))).map(c=>String(c.id))),out=new Set(cands.filter(c=>!revisitBy.has(String(c.id))&&recruitment.blocked(c,me())).map(c=>String(c.id))),ownReserved=new Set(cands.filter(c=>recruitment.ownsReservation(c,me())).map(c=>String(c.id))),hide=$('shide').checked;
   const listedVisible=p=>!isSolxMember(p)&&!out.has(String(p.id))&&(!hide||!known.has(String(p.id))||ownReserved.has(String(p.id)));
-  const mode=scoutMode==='poach'?'poach':'scout',poach=mode==='poach';
+  const mode=scoutMode==='poach'?'poach':'scout',poach=mode==='poach',sc=scoutCriteria();
   $('scout-title').textContent=poach?'Abwerben':'Scout-Vorschläge';
   $('scout-sub').textContent=poach?'Starke, aktive Spieler aus aktiven deutschen Clans. Nur für gezieltes Abwerben.':'Aktive Spieler finden, die zu euren Rekrutierungsanforderungen passen.';
   $('stype-wrap').hidden=poach;if(poach)$('stype').value='';
@@ -908,14 +911,14 @@ function renderScout(){
   const comparisonAvailable=Number.isFinite(Date.parse(scout.new_since_previous_at));
   const comparison={available:comparisonAvailable,eligibleAt:Date.parse(scout.eligibility_comparison_at)},checkAt=Date.now();
   const newToggle=$('snew');newToggle.disabled=!comparisonAvailable;if(!comparisonAvailable)newToggle.checked=false;
-  const matching=scout.candidates.filter(p=>recruitment.eligible(p,mode,crit,checkAt)&&listedVisible(p)&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q))));
-  const newById=new Map();if(comparisonAvailable)for(const p of matching){const hit=recruitment.newMatch(p,mode,crit,comparison,checkAt);if(hit)newById.set(String(p.id),hit);}
+  const matching=scout.candidates.filter(p=>recruitment.eligible(p,mode,sc,checkAt)&&listedVisible(p)&&(!ty||p.why===ty)&&(!q||p.name.toLowerCase().includes(q)||[p.clan?.tag,p.clan?.name,p.prev?.tag,p.prev?.name].some(v=>String(v||'').toLowerCase().includes(q))));
+  const newById=new Map();if(comparisonAvailable)for(const p of matching){const hit=recruitment.newMatch(p,mode,sc,comparison,checkAt);if(hit)newById.set(String(p.id),hit);}
   const newMatching=matching.filter(p=>newById.has(String(p.id)));
   $('snew-label').textContent='Neu seit letztem Lauf'+(comparisonAvailable?' ('+fmt(newMatching.length)+')':'');
-  newToggle.title=comparisonAvailable?'Neue Scout-Treffer und Spieler, die erstmals seit dem vorherigen Lauf deine gleichen Anforderungen erfüllen.':'Der Vergleich wird ab dem nächsten vollständigen Scout-Lauf verfügbar.';
+  newToggle.title=comparisonAvailable?'Neue Scout-Treffer und Spieler, die erstmals seit dem vorherigen Lauf dieselben Clan-Anforderungen erfüllen.':'Der Vergleich wird ab dem nächsten vollständigen Scout-Lauf verfügbar.';
   const ps=sortRows(newToggle.checked?newMatching:matching,sortS);
   markSort('stable',sortS);
-  {const nN=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'scout',crit,checkAt)).length,nP=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'poach',crit,checkAt)).length;
+  {const nN=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'scout',sc,checkAt)).length,nP=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'poach',sc,checkAt)).length;
    $('scnt').textContent=nN?fmt(nN):'';$('pcnt').textContent=nP?fmt(nP):'';}
   $('metric-matching').textContent=scout.missing?'–':fmt(ps.length);
   $('metric-scanned-label').textContent=scout.full_scan===false?'Clans in Schnellsuche':'Durchsuchte Clans';
@@ -924,7 +927,11 @@ function renderScout(){
   $('metric-target').textContent=fmt(scout.target_clans);
   $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${crit.rbmin>0?' · mindestens '+fmt(crit.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':!Number.isFinite(comparison.eligibleAt)?' · Neu-passend-Vergleich ab dem nächsten aktualisierten Scout-Lauf.':''}`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${sc.rbmin>0?' · mindestens '+fmt(sc.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':!Number.isFinite(comparison.eligibleAt)?' · Neu-passend-Vergleich ab dem nächsten aktualisierten Scout-Lauf.':''}`;
+  const bounds=$('scout-requirements-note');
+  const pendingBounds=newScope&&!requirements.covers(scout.criteria,crit);
+  bounds.hidden=!pendingBounds;
+  if(pendingBounds)bounds.textContent='Gelockerte Clan-Vorgaben: Die aktuelle Scout-Datei enthält noch nicht den gesamten erweiterten Suchbereich. Der nächste vollständige Lauf ergänzt ihn automatisch.';
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
@@ -936,8 +943,8 @@ function renderScout(){
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;try{await dismissScout(p)}catch(e){candidateMsg(e.message,true)}finally{renderScout()}});
 }
 $('snew').onchange=renderScout;$('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
-function fillRecentSample(){$('sminrb').value=Math.max(0,Number(crit.rbmin)||0)}
-fillRecentSample();$('sminrb').oninput=()=>{crit.rbmin=Math.max(0,Math.floor(Number($('sminrb').value)||0));save('crit',crit);renderScout()};
+function fillRecentSample(){$('sminrb').value=viewRecentMin;$('sminrb').title='Persönlicher, zusätzlicher Mindestwert. Clan-Vorgabe: '+crit.rbmin+' Recent-Gefechte. 0 = nur Clan-Vorgabe.'}
+fillRecentSample();$('sminrb').oninput=()=>{viewRecentMin=Math.max(0,Math.min(10000,Math.floor(Number($('sminrb').value)||0)));save('scout-view-rbmin',viewRecentMin);renderScout()};
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};$('ssort').value=k;renderScout()};
 $('ctable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortC=sortC.k===k?{k,dir:-sortC.dir}:{k,dir:['name','clan','status','contacted_by'].includes(k)?1:-1};renderList()};
@@ -1101,26 +1108,97 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* Einstellungen */
 $('appid').value=load('appid','');
 $('appid').oninput=()=>save('appid',$('appid').value.trim());
-const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_b30:'b30',c_noclan:'noclan',c_inact:'inact',c_lang:'lang'};
-function fillCrit(){for(const[i,k]of Object.entries(cf))$(i).value=crit[k]}
-fillCrit();
-for(const[i,k]of Object.entries(cf))$(i).oninput=$(i).onchange=()=>{crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);$('setst').textContent='Gespeichert.';if(last.length)renderResults();renderScout()};
-$('cdef').onclick=()=>{crit={...DEF};save('crit',crit);fillCrit();fillRecentSample();renderScout();$('setst').textContent='Zurückgesetzt.'};
+const cf={c_dpg:'dpg',c_t10b:'t10b',c_wr:'wr',c_days:'days',c_b30:'b30',c_noclan:'noclan',c_inact:'inact',c_lang:'lang',c_rbmin:'rbmin'};
+let rulesReady=!SHARED,rulesDirty=false,rulesBusy=false,rulesSaving=false,editRevision=centralRow?.revision??null;
+function fillCrit(values=crit){for(const[i,k]of Object.entries(cf))$(i).value=values[k];}
+function readCrit(){
+  return requirements.validate(Object.fromEntries(Object.entries(cf).map(([i,k])=>[k,k==='noclan'||k==='lang'?$(i).value:$(i).value.trim()===''?NaN:Number($(i).value)])));
+}
+function requirementsMessage(message,error=false){
+  const el=$('setst');el.textContent=message;el.classList.toggle('bad',error);
+}
+function refreshRulesUI(){
+  const blocked=SHARED&&!rulesReady,conflict=SHARED&&rulesDirty&&editRevision!==centralRow?.revision;
+  for(const i of Object.keys(cf))$(i).disabled=blocked||rulesSaving;
+  $('cdef').disabled=blocked||rulesSaving;
+  $('creload').disabled=rulesSaving||rulesBusy;
+  $('csave').disabled=blocked||rulesSaving||!rulesDirty||conflict;
+  $('clan-rule-meta').textContent=SHARED?(centralRow?'Gemeinsamer Stand · Version '+centralRow.revision+' · '+new Date(centralRow.updated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+(centralRow.updated_by?' · geändert von '+centralRow.updated_by:'')+(rulesReady?'':' · zuletzt bestätigter Stand'):'Gemeinsame Vorgaben noch nicht bestätigt · Standardwerte als Vorschau'):'Lokale Vorgaben (keine gemeinsame Datenbank)';
+  const banner=$('scout-rule-status');banner.hidden=!SHARED||rulesReady;
+  if(!banner.hidden)banner.textContent=centralRow?'Clan-Anforderungen konnten nicht synchronisiert werden – letzter bestätigter Stand wird angezeigt.':'Clan-Anforderungen noch nicht synchronisiert – Vorschau mit Standardwerten.';
+}
+function applyRules(row){
+  // Never apply an older response after a newer confirmed server version.
+  if(centralRow&&row.revision<centralRow.revision)return;
+  const changed=!requirements.same(crit,row.values);
+  centralRow=row;crit={...row.values};save('clan-requirements',row);rulesReady=true;
+  if(!rulesDirty){editRevision=row.revision;fillCrit();}
+  else if(editRevision!==row.revision)requirementsMessage('Ein anderer Rekrutierer hat die Vorgaben geändert. Bitte neu laden, bevor du erneut bearbeitest.',true);
+  refreshRulesUI();fillRecentSample();if(changed){if(last.length)renderResults();renderScout();}
+}
+async function loadClanRequirements({discard=false}={}){
+  if(!SHARED){if(discard){rulesDirty=false;fillCrit();refreshRulesUI();}return;}
+  if(rulesBusy||rulesSaving)return;
+  if(!$('ckey').value.trim()){rulesReady=false;refreshRulesUI();requirementsMessage('Zum Bearbeiten zuerst Clan-Passwort hinterlegen.');return;}
+  rulesBusy=true;refreshRulesUI();const key=$('ckey').value.trim();
+  try{
+    const raw=await workflowRequest('rpc/solx_get_requirements','POST',{});
+    if(key!==$('ckey').value.trim())return;
+    const row=requirements.parseRow(raw);if(!row)throw new Error('Ungültige Clan-Vorgaben');
+    if(discard){rulesDirty=false;editRevision=row.revision;}
+    applyRules(row);
+    if(!rulesDirty)requirementsMessage('Synchronisiert.');
+  }catch{
+    if(key!==$('ckey').value.trim())return;
+    rulesReady=false;requirementsMessage('Gemeinsame Vorgaben nicht erreichbar. Kein lokales Überschreiben; bitte Clan-Passwort und Datenbankzugriff prüfen.',true);
+  }finally{rulesBusy=false;refreshRulesUI();}
+}
+async function saveClanRequirements(){
+  const draft=readCrit();
+  if(!draft){requirementsMessage('Bitte gültige Werte innerhalb der erlaubten Grenzen eingeben.',true);return;}
+  if(!SHARED){crit=draft;save('crit',crit);rulesDirty=false;fillCrit();refreshRulesUI();fillRecentSample();if(last.length)renderResults();renderScout();requirementsMessage('Lokal gespeichert.');return;}
+  if(!rulesReady||rulesSaving||!rulesDirty||editRevision!==centralRow?.revision)return;
+  const actor=me();if(!/^[A-Za-z0-9_-]{2,24}$/.test(actor)){requirementsMessage('Bitte zuerst einen gültigen WoT-Namen hinterlegen.',true);return;}
+  rulesSaving=true;refreshRulesUI();requirementsMessage('Gemeinsame Vorgaben werden gespeichert …');
+  const key=$('ckey').value.trim();
+  try{
+    const row=requirements.parseRow(await workflowRequest('rpc/solx_save_requirements','POST',{p_values:draft,p_revision:editRevision,p_actor:actor}));
+    if(key!==$('ckey').value.trim())return;
+    if(!row){requirementsMessage('Vorgaben wurden inzwischen geändert. Bitte neu laden.',true);}
+    else{rulesDirty=false;editRevision=row.revision;applyRules(row);requirementsMessage('Für alle Rekrutierer gespeichert.');}
+  }catch{requirementsMessage('Speichern fehlgeschlagen. Der zuletzt bestätigte Stand bleibt gültig.',true);}
+  finally{rulesSaving=false;refreshRulesUI();}
+  if(rulesDirty)await loadClanRequirements();
+}
+fillCrit();refreshRulesUI();
+for(const[i,k]of Object.entries(cf)){
+  const limits=requirements.LIMITS[k];if(limits){$(i).min=limits[0];$(i).max=limits[1];}
+  $(i).oninput=$(i).onchange=()=>{
+    if(!rulesDirty)editRevision=centralRow?.revision??null;
+    rulesDirty=true;refreshRulesUI();requirementsMessage(editRevision!==centralRow?.revision&&SHARED?'Vorgaben wurden inzwischen geändert. Bitte neu laden.':'Ungespeicherte Änderung.',SHARED&&editRevision!==centralRow?.revision);
+  };
+}
+$('cdef').onclick=()=>{if(!rulesDirty)editRevision=centralRow?.revision??null;fillCrit(DEF);rulesDirty=true;refreshRulesUI();requirementsMessage('Standardwerte vorbereitet. Zum Übernehmen speichern.');};
+$('csave').onclick=saveClanRequirements;
+$('creload').onclick=()=>loadClanRequirements({discard:true});
+setInterval(()=>{if(!document.hidden)loadClanRequirements()},30000);
+window.addEventListener('focus',()=>loadClanRequirements());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadClanRequirements()});
 $('me').value=load('me','');$('me').oninput=()=>save('me',$('me').value.trim());
-$('ckey').value=load('ckey','');$('ckey').oninput=()=>{save('ckey',$('ckey').value.trim());if(SHARED){listLoaded=false;workflowReady=false;scoutEventCursor=null}};
+$('ckey').value=load('ckey','');$('ckey').oninput=()=>{save('ckey',$('ckey').value.trim());if(SHARED){listLoaded=false;workflowReady=false;scoutEventCursor=null;rulesReady=false;refreshRulesUI();requirementsMessage('Clan-Passwort geändert – Profil speichern, um neu zu synchronisieren.')}};
 if(!SHARED){$('ckeybox').style.display='none'}else{$('iocard').style.display='none'}
 if(CFG.appId)$('apicard').querySelector('.note').textContent='Die Application-ID ist schon eingebaut. Nur ausfüllen, wenn du eine eigene nutzen willst.';
 $('saveall').onclick=async()=>{
   save('me',me());save('ckey',$('ckey').value.trim());save('appid',$('appid').value.trim());
-  for(const[i,k]of Object.entries(cf))crit[k]=(k==='noclan'||k==='lang')?$(i).value:+$(i).value;save('crit',crit);
   const st=$('savest');
   if(!me()){st.textContent='Bitte deinen Namen eintragen.';return}
-  if(SHARED){st.textContent='Prüfe Clan-Passwort …';await syncList();
+  if(SHARED){st.textContent='Prüfe Clan-Passwort …';await syncList();await loadClanRequirements();
     if(/falsch|Zugriff|Fehler|Bitte/.test($('lst').textContent)){st.textContent=$('lst').textContent;return}}
   st.textContent='Gespeichert ✓';setTimeout(()=>tab('check'),800);
 };
-$('saveall2').onclick=()=>{$('saveall').click();$('saveall').scrollIntoView({behavior:'smooth',block:'center'})};
+
 persist();
+loadClanRequirements();
 if(SHARED&&$('ckey').value)syncList().then(()=>{renderScout();if(rosterTabActive())refreshSolxRoster(true)});
 else if($('scout').classList.contains('on'))refreshSolxRoster();
 if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
