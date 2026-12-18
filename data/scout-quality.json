@@ -1,0 +1,1 @@
+{"version":1,"status":"blocked","attempt_at":"2026-12-18T16:27:13.751Z","last_confirmed_at":null,"last_published_at":"2026-12-18T16:26:51.097Z","published_candidates":2707,"issues":["Clan-Infos: 32 fehlende oder ungültige Antworten"],"warnings":[],"metrics":{"groups":{"Clan-Infos":{"expected":16841,"valid":16809,"unavailable":0,"unknown":32}}}}
