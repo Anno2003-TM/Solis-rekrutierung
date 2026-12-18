@@ -104,7 +104,7 @@
 <select id="flt" aria-label="Status filtern" style="width:auto;margin:0"><option value="">Alle Status</option></select>
 <button class="btn alt" id="reload">Neu laden</button><button class="btn alt" id="refresh">Stats aktualisieren</button></div></div>
 <div class="filter-area"><div class="filter-row"><label>Spielername suchen<input id="candidate-query" type="search" maxlength="24" placeholder="Spielername eingeben" aria-label="Kandidaten nach Spielername suchen" autocomplete="off"></label><label>Zuordnung<select id="owner-filter"><option value="">Alle</option><option value="reserved">Meine Reservierungen</option><option value="mine">Meine Kontakte</option><option value="free">Unzugeordnet</option><optgroup id="recruiter-options" label="Nach Rekrutierer"></optgroup></select></label><label class="checkline member-filter"><input type="checkbox" id="joined-only"> Bereits bei SOLX</label><p class="note" id="candidate-match-count" aria-live="polite"></p></div><p class="note" id="lst" aria-live="polite"></p><p class="note" id="solx-roster-status" aria-live="polite"></p></div>
-<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">T10-DPG recent</th><th data-s="mdpg">T10-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Kandidaten-Spielertabelle"><table class="stack" id="ctable"><thead><tr><th data-s="name">Spieler</th><th data-s="status">Status</th><th data-s="contacted_by">Rekrutierer / Reservierung</th><th>Deutsch</th><th data-s="rdpg" aria-sort="descending">T10-DPG recent</th><th data-s="kdpg" title="T10-DPG in den letzten 1000 Gefechten (tomato.gg)">T10-DPG 1000 Gef.</th><th data-s="mdpg">T10-DPG gesamt</th><th data-s="wr">Siegrate</th><th data-s="last">Letztes Gefecht</th><th data-s="clan">Clan</th><th>Notiz</th><th></th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="empty">Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.</p>
 </div>
 <div class="card" id="iocard">
@@ -223,7 +223,7 @@ const ROLES={commander:'Kommandant',executive_officer:'Stellv. Kommandant',perso
 const roleTxt=r=>r?esc(ROLES[r]||r.replace(/_/g,' ')):'';
 /* Sortieren */
 let sortS={k:'rdpg',dir:-1},sortC={k:'rdpg',dir:-1};
-let recentScoutIndex=new Map();
+let recentScoutIndex=new Map(),scoutIndex=new Map();
 const hasRecent=p=>p?.rdpg!=null&&String(p.rdpg).trim()!==''&&Number.isFinite(Number(p.rdpg))&&Number(p.rdpg)>=0;
 const recentScope=p=>p?.recent_scope||p?.stats_scope||LEGACY_SCOPE;
 const recentRank=p=>!hasRecent(p)?0:recentScope(p)===T10_SCOPE?2:1;
@@ -239,8 +239,10 @@ function allTier10View(p){
 const sval=(p,k)=>k==='rdpg'?(hasRecent(p)?Number(p.rdpg):-1):k==='last'?(p.last||0):k==='name'?p.name.toLowerCase():k==='clan'?(p.clan?.tag||'~'+(p.prev?.tag||'')).toLowerCase():k==='status'?STATUS.indexOf(p.status):k==='contacted_by'?(p.contacted_by||'~').toLowerCase():(p[k]??-1);
 function sortRows(a,s){return [...a].sort((x,y)=>{if(s.k==='rdpg'&&recentRank(x)!==recentRank(y))return recentRank(y)-recentRank(x);const u=sval(x,s.k),v=sval(y,s.k);return (u<v?-1:u>v?1:0)*s.dir||String(x.name||'').localeCompare(String(y.name||''),'de')})}
 function markSort(id,s){document.querySelectorAll('#'+id+' th[data-s]').forEach(th=>{const active=th.dataset.s===s.k;th.classList.toggle('asc',active&&s.dir>0);th.classList.toggle('desc',active&&s.dir<0);th.setAttribute('aria-sort',active?(s.dir>0?'ascending':'descending'):'none')})}
+const WN_KEYS=['wn8','t10wn8','rwn8','kdpg','kb','kwr','kwn8','ktotal'];
 function recentView(p){
   p=allTier10View(p);
+  {const sx=scoutIndex.get(String(p.id));if(sx){p={...p};for(const k of WN_KEYS)if(sx[k]!=null)p[k]=sx[k];}}
   const scoutValue=recentScoutIndex.get(String(p.id));
   if(!hasRecent(scoutValue))return p;
   if(recentRank(p)>recentRank(scoutValue))return p;
@@ -267,10 +269,10 @@ function recentReliability(p,now=Date.now()){
 }
 function wnTag(v,label,title){v=Number(v);const c=v>=2900?'#7b3fd1':v>=2450?'#9b62e0':v>=2000?'#3d8fd6':v>=1600?'#3fa34d':v>=1200?'#8bbf3c':v>=900?'#d8a73a':'#c9503a';
   return '<span class="wn8" title="'+esc(title)+'" style="display:inline-block;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:6px;margin-top:3px;color:#fff;background:'+c+'">'+esc(label)+' '+fmt(v)+'</span>'}
-function kCell(p){
+function kCell(p,list){
   if(p.kdpg!=null&&Number.isFinite(Number(p.kdpg)))return '<b>'+fmt(Number(p.kdpg))+'</b><div class="small note">'+fmt(p.kb)+' T10-Gef.'+(p.kwr!=null?' · '+fmt(p.kwr,1)+' %':'')+'</div>';
   if(p.kb!=null)return '<span class="note">zu wenig T10</span><div class="small note">'+fmt(p.kb)+' T10-Gef.</div>';
-  return '<span class="note">kommt mit nächstem Lauf</span>';
+  return list?'<span class="note" title="Nur für Spieler aus dem Scout">–</span>':'<span class="note">kommt mit nächstem Lauf</span>';
 }
 function recentCell(p){
   const q=recentReliability(p),details=[];
@@ -607,11 +609,11 @@ function renderList(){
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
+   <td class="player-cell"><b class="player-name">${esc(p.name)}</b>${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
-   <td class="n recent-dpg">${recentCell(p,true)}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
+   <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8','WN8 letzte 30 Tage (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
    <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
@@ -908,7 +910,7 @@ async function syncScoutWorkflow(force=false){
 setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
-async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
 async function loadTomatoCoverage(){
   const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||x.total!==x.ok+x.pending+x.unavailable)return;
   const reason={'missing-key':'API-Schlüssel fehlt','authorization':'API-Zugriff verweigert','deadline':'Zeitgrenze des GitHub-Runners','retry-scheduled':'Wartezeit der API','request-rejected':'API-Anfrage abgelehnt'}[x.status];
