@@ -2,8 +2,8 @@ name: Scout
 
 on:
   schedule:
-    - cron: '0 4 * * *'  # täglicher Scout (UTC)
-    - cron: '0 0,8,12,16,20 * * *'  # offene Tomato-Abfragen automatisch fortsetzen (UTC)
+    - cron: '7 2 * * *'  # täglicher Scout, 3:07 Uhr deutsche Winterzeit (UTC)
+    - cron: '7 6,10,14,18,22 * * *'  # offene Tomato-Abfragen automatisch fortsetzen (UTC)
   workflow_dispatch:
   push:
     branches: [main]
