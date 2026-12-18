@@ -13,19 +13,24 @@ const STATUS=['Neu','Angeschrieben','Im Gespräch','Probezeit','Aufgenommen','Ab
 const ACTIVE_STATUS=STATUS.filter(s=>s!=='Probezeit');
 const DEF={dpg:2700,t10b:50,wr:0,days:7,noclan:'1',inact:50,lang:'de',b30:100,rbmin:0};
 const T10_SCOPE='all-tier10-v1', LEGACY_SCOPE='old-meta-v1';
-const TPL={
-'Im Clan':`Moin, kurze Frage: ist bei dir im Clan grad noch richtig was los?
-Bei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.
-Kein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.
-Schau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/NCczEGVYXy`,
-'Clanlos':`Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?
-Bei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, die du ohne Clan komplett verpasst, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.
-Kein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.
-Schau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/NCczEGVYXy`,
-'Nachhacken':`Hey, nochmal kurz wegen SOLX. Das Angebot steht noch: komm einfach mal in den Discord und fahr ne Runde mit, ganz unverbindlich: https://discord.gg/NCczEGVYXy
-Wenn nicht auch kein Ding 🙂`
+const LEGACY_RECRUITMENT_DEFAULTS={
+  "Im Clan": [
+    "Moin, kurze Frage: ist bei dir im Clan grad noch richtig was los?\nBei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.\nKein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.\nSchau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/NCczEGVYXy"
+  ],
+  "Clanlos": [
+    "Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?\nBei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und einfach Zugfahren. Durchs Bollwerk gibt's regelmäßig Reserven, die du ohne Clan komplett verpasst, und im Discord ist eigentlich immer jemand da, mit dem du fahren kannst.\nKein Zwang, keine Mindestzahl an Gefechten, wir sind deutschsprachig und wollen Spaß an guten Runden haben.\nSchau einfach mal unverbindlich rein und fahr ein paar Gefechte mit, dann merkst du selbst ob's passt: https://discord.gg/NCczEGVYXy",
+    "Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?\nBei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und Zugfahren. Es gibt regelmäßig Reserven und im Discord findest du Leute zum Fahren.\nKein Zwang, keine Mindestzahl an Gefechten – wir sind deutschsprachig und wollen Spaß an guten Runden haben.\nSchau unverbindlich rein und fahr ein paar Gefechte mit: https://discord.gg/NCczEGVYXy"
+  ],
+  "Nachhacken": [
+    "Hey, nochmal kurz wegen SOLX. Das Angebot steht noch: komm einfach mal in den Discord und fahr ne Runde mit, ganz unverbindlich: https://discord.gg/NCczEGVYXy\nWenn nicht auch kein Ding 🙂"
+  ]
 };
-const DRAFT_CLANLESS="Moin, hab gesehen du bist grad ohne Clan unterwegs. Schon mal überlegt, wieder irgendwo einzusteigen?\nBei SOLX wird jeden Tag gezockt: Bollwerk, Vorstöße, Manöver und Zugfahren. Es gibt regelmäßig Reserven und im Discord findest du Leute zum Fahren.\nKein Zwang, keine Mindestzahl an Gefechten – wir sind deutschsprachig und wollen Spaß an guten Runden haben.\nSchau unverbindlich rein und fahr ein paar Gefechte mit: https://discord.gg/NCczEGVYXy";
+const TPL={
+  "Im Clan": "Moin, kurze Frage: Hast du Lust, beim Aufbau eines deutschsprachigen Clans dabei zu sein?\nWir bauen SOLX gerade auf. Einige von uns sind mit ihren Main-Accounts noch in anderen Clans und wechseln rüber, sobald wir genug Leute für regelmäßige Vorstöße haben.\nUnser Ziel sind Vorstöße, Bollwerk, Manöver und gemeinsame Züge – ohne Gefechtszwang. Schau gern unverbindlich bei uns rein: https://discord.gg/NCczEGVYXy",
+  "Clanlos": "Moin, hab gesehen, dass du gerade clanlos bist. Hättest du Lust, SOLX mit aufzubauen?\nWir sind aktuell noch im Aufbau. Einige unserer Main-Accounts sind noch in anderen Clans und wechseln zu SOLX, sobald wir genug Leute für regelmäßige Vorstöße haben.\nWir wollen deutschsprachig Vorstöße, Bollwerk, Manöver und Züge fahren – ohne Gefechtszwang. Komm gern unverbindlich auf unseren Discord: https://discord.gg/NCczEGVYXy",
+  "Nachhacken": "Hey, nochmal kurz wegen SOLX. Wir sind noch im Aufbau. Einige von uns sind mit ihren Main-Accounts noch in anderen Clans und wechseln rüber, sobald bei uns regelmäßig Vorstöße möglich sind. Falls du Lust hast, von Anfang an dabei zu sein, schau gern unverbindlich rein: https://discord.gg/NCczEGVYXy\nWenn nicht, auch kein Ding 🙂"
+};
+const DRAFT_CLANLESS=TPL.Clanlos;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -568,6 +573,9 @@ if(texts['Im Clan']==null&&texts['Spieler in anderem Clan']!=null)texts['Im Clan
 if(texts['Nachhacken']==null&&texts['Nachfassen']!=null)texts['Nachhacken']=texts['Nachfassen'];
 // Migrate the old SOLX invite only; preserve custom wording and other invite links.
 for(const key of Object.keys(texts))if(typeof texts[key]==='string')texts[key]=texts[key].replace(/https:\/\/discord\.gg\/BCSJ73JzH(?![A-Za-z0-9_-])/g,'https://discord.gg/NCczEGVYXy');
+// Upgrade unchanged legacy templates after the invite migration; custom texts remain untouched.
+const normalizeTemplate=t=>String(t).replace(/\s+/g,' ').trim();
+for(const key of Object.keys(LEGACY_RECRUITMENT_DEFAULTS))if(typeof texts[key]==='string'&&LEGACY_RECRUITMENT_DEFAULTS[key].some(t=>normalizeTemplate(t)===normalizeTemplate(texts[key])))delete texts[key];
 save('texts',texts);
 const templateFor=p=>p?.clan?'Im Clan':'Clanlos';
 const templateText=k=>texts[k]??(k==='Clanlos'?DRAFT_CLANLESS:TPL[k])??'';
