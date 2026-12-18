@@ -13,3 +13,9 @@ Web-Tool für die Rekrutierer des WoT-Clans [SOLX] Solis (EU).
 3. Jeder Rekrutierer trägt in „Einstellungen“ seinen WoT-Namen und den Clan-Schlüssel ein.
 
 Daten: offizielle Wargaming-API (api.worldoftanks.eu).
+
+## Aufbau der Seite
+
+- `index.html`: nur das HTML-Gerüst
+- `app.js`: die ganze Seitenlogik. Nach Änderungen die Versionsnummer in `<script src="app.js?v=...">` in index.html hochsetzen, sonst laden Browser die alte Datei aus dem Cache.
+- `solis.css`: Design (gleiches Prinzip mit `?v=`)
