@@ -397,3 +397,5 @@ main{padding-left:20px;padding-right:20px}
 @media(max-width:720px){.player-detail {padding:16px;width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.detail-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.detail-metric strong {font-size:21px}.detail-heading {gap:10px}.column-options {right:0}.detail-table {min-width:500px}}
 
 .table-card:has(.column-picker[open]) {overflow:visible}
+/* Tabellen nutzen fast die ganze Bildschirmhöhe */
+@media (min-width:721px){#stable,#ctable{}.table-card .scroll,#list .scroll{max-height:calc(100vh - 110px)}}
