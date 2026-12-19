@@ -456,7 +456,7 @@ function renderList(){
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell">${detailButton(p,"list")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")}${inviteBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
-   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
+   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select>${inviteBadge(p)}</td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
@@ -529,7 +529,9 @@ function renderOverview(){
   for(const c of cands){if(!c.contacted_by)continue;const key=c.contacted_by.toLowerCase(),a=grouped.get(key)||{name:c.contacted_by,total:0,open:0,joined:0};a.total++;if(['Angeschrieben','Im Gespräch','Probezeit'].includes(c.status))a.open++;if(c.status==='Aufgenommen')a.joined++;grouped.set(key,a)}
   const recruiters=[...grouped.values()].sort((a,b)=>b.joined-a.joined||b.total-a.total||a.name.localeCompare(b.name));
   const team=recruiters.reduce((a,b)=>({name:'Team gesamt',total:a.total+b.total,open:a.open+b.open,joined:a.joined+b.joined}),{name:'Team gesamt',total:0,open:0,joined:0});
-  $('recruiter-stats').innerHTML=listLoaded?[team,...recruiters].map(a=>'<tr><td class="recruiter-name">'+esc(a.name)+'</td><td>'+fmt(a.total)+'</td><td>'+fmt(a.open)+'</td><td>'+fmt(a.joined)+'</td><td>'+ (a.total?fmt(a.joined/a.total*100,1)+' %':'–')+'</td></tr>').join(''):'<tr><td colspan="5" class="note">Liste nicht geladen.</td></tr>';
+  let overviewRows=[team,...recruiters];try{if(ops)overviewRows=ops.groupInvitations(cands,wgInviteCache,isSolxMember)}catch{}
+  $('recruiter-stats').innerHTML=listLoaded?overviewRows.map(a=>'<tr><td class="recruiter-name">'+esc(a.name)+'</td><td>'+fmt(a.total)+'</td><td>'+fmt(a.open)+'</td><td>'+fmt(a.joined)+'</td><td>'+ (a.total?fmt(a.joined/a.total*100,1)+' %':'–')+'</td>'+['invites','pending','accepted','expired','declined','unknown'].map(k=>'<td>'+fmt(a[k])+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="11" class="note">Liste nicht geladen.</td></tr>';
+  try{renderWgSyncControls()}catch{}
 }
 let historyRequest=0;
 function historyChange(e){
@@ -600,6 +602,58 @@ async function readRecruitmentCompatibility(){
   }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
 }
 const inviteChannel='solx-clan-invite-v1';
+const ops=globalThis.SOLXOps;
+const opsCache=key=>{const v=load(key,{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}};
+let wgInviteCache=opsCache('wg-invite-status-v1'),wgInviteAttempts=opsCache('wg-invite-checked-v1');
+let inviteExtensionVersion=null,wgSyncBusy=false,wgSyncLast=0,wgSyncReply=null;
+let wgAuto=load('wg-invite-auto-v1',false)===true;
+const inviteBadge=c=>{
+  try{const v=ops?.inviteView(c,wgInviteCache,isSolxMember(c));if(!v?.known)return '';
+    const r=v.receipt,detail=r?'WG · '+r.inviter+' · '+r.invitedAt.replace('T',' ')+(r.expiry?' · Frist '+r.expiry.replace('T',' '):'')+' · Geprüft '+new Date(r.checkedAt).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'Bestätigter Versand in der Kandidatenliste; WG-Abgleich noch offen.';
+    return '<span class="invite-state invite-state-'+esc(v.state)+'" title="'+esc(detail)+'">'+esc(v.label)+'</span>';
+  }catch{return '';}
+};
+function renderWgSyncControls(){
+  const b=$('wg-invite-sync'),auto=$('wg-invite-auto');if(!b||!auto)return;
+  const capable=inviteExtensionReady&&inviteVersionOlder(inviteExtensionVersion,'0.1.4')===false;
+  b.disabled=!capable||!listLoaded||wgSyncBusy;auto.disabled=!capable;auto.checked=wgAuto;
+  if(!capable)$('wg-invite-sync-status').textContent='Für den lesenden WG-Abgleich wird Browser-Erweiterung v0.1.4 oder neuer benötigt.';
+}
+async function syncWgInvitations(manual=false){
+  if(!ops||!inviteExtensionReady||inviteVersionOlder(inviteExtensionVersion,'0.1.4')!==false||!listLoaded||wgSyncBusy||document.hidden||!$('overview').classList.contains('on'))return;
+  if(!manual&&(!wgAuto||Date.now()-wgSyncLast<5*60000))return;
+  if(Date.now()-wgSyncLast<30000||draftPending.size)return;
+  const snapshot=new Map(cands.filter(c=>/^[A-Za-z0-9_-]{2,24}$/.test(c.name||'')&&Number.isSafeInteger(Number(c.id))&&Number(c.id)>0).map(c=>[String(c.id),{id:c.id,name:c.name}]));
+  const tasks=[...snapshot.values()].filter(c=>Date.now()-Number(wgInviteAttempts[String(c.id)]||0)>45*60000).slice(0,400).map(c=>({account:String(c.id),name:c.name}));
+  if(!tasks.length){$('wg-invite-sync-status').textContent='Kandidaten wurden kürzlich geprüft.';return;}
+  wgSyncBusy=true;wgSyncLast=Date.now();renderWgSyncControls();$('wg-invite-sync-status').textContent='WG-Einladungen werden im Hintergrund gelesen …';
+  try{
+    const requestId=crypto.randomUUID();
+    const result=await new Promise(resolve=>{const timer=setTimeout(()=>{wgSyncReply=null;resolve({state:'blocked',message:'Zeitlimit beim WG-Abgleich.'})},70000);
+      wgSyncReply={id:requestId,done:r=>{clearTimeout(timer);wgSyncReply=null;resolve(r)}};
+      window.postMessage({channel:inviteChannel,type:'status-query',requestId,tasks},location.origin);
+    });
+    if(result?.state!=='ok')throw new Error(result?.message||'WG-Status nicht bestätigt.');
+    let verified=0;
+    for(const raw of Array.isArray(result.records)?result.records:[]){
+      const current=cands.find(c=>String(c.id)===String(raw?.account)),original=snapshot.get(String(raw?.account));
+      if(!original||!current||!sameNick(current.name,original.name))continue;
+      const r=ops.normalizeReceipt(raw,current);if(!r)continue;
+      wgInviteCache[r.account]=ops.mergeReceipt(wgInviteCache[r.account],r);verified++;
+    }
+    for(const id of Array.isArray(result.attempted)?result.attempted:[])if(snapshot.has(String(id)))wgInviteAttempts[String(id)]=Date.now();
+    // Keep only existing candidates; no mutation or database write of candidate status.
+    for(const id of Object.keys(wgInviteCache))if(!snapshot.has(id))delete wgInviteCache[id];
+    for(const id of Object.keys(wgInviteAttempts))if(!snapshot.has(id))delete wgInviteAttempts[id];
+    save('wg-invite-status-v1',wgInviteCache);save('wg-invite-checked-v1',wgInviteAttempts);
+    $('wg-invite-sync-status').textContent=verified+' Einladungen verifiziert · '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+(result.partial?' · Teilabgleich; weitere Einträge folgen.':' · Nur belegte WG-Zustände übernommen.');
+  }catch(e){$('wg-invite-sync-status').textContent='WG-Statusabgleich: '+e.message+' Letzter bestätigter Stand bleibt erhalten.';}
+  finally{wgSyncBusy=false;renderWgSyncControls();if($('overview').classList.contains('on'))renderOverview();else if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input,#ctable select'))renderList();}
+}
+if($('wg-invite-sync'))$('wg-invite-sync').onclick=()=>{wgAuto=true;save('wg-invite-auto-v1',true);syncWgInvitations(true).catch(()=>{})};
+if($('wg-invite-auto'))$('wg-invite-auto').onchange=e=>{wgAuto=e.target.checked;save('wg-invite-auto-v1',wgAuto);if(wgAuto)syncWgInvitations(true).catch(()=>{})};
+setInterval(()=>{try{syncWgInvitations().catch(()=>{})}catch{}},60000);
+
 let inviteExtensionReady=false;
 // The page declares the current ZIP version; the installed content script only
 // reports its own manifest version. No remote code, permissions or updater process.
@@ -649,7 +703,8 @@ function inviteBtn(p,source){
 }
 window.addEventListener('message',e=>{
   const m=e.data;if(e.source!==window||e.origin!==location.origin||m?.channel!==inviteChannel)return;
-  if(m.type==='ready'){inviteExtensionReady=true;updateInviteDownload(m.version);return;}
+  if(m.type==='ready'){inviteExtensionReady=true;inviteExtensionVersion=m.version;updateInviteDownload(m.version);try{renderWgSyncControls()}catch{}return;}
+  if(m.type==='status-result'&&wgSyncReply?.id===m.requestId){wgSyncReply.done(m.result);return;}
   if(m.type==='result')invitePendingReplies.get(m.requestId)?.(m.result);
 });
 window.postMessage({channel:inviteChannel,type:'ping'},location.origin);
@@ -919,7 +974,7 @@ async function syncScoutWorkflow(force=false){
 setInterval(()=>syncScoutWorkflow(),3000);
 window.addEventListener('focus',()=>syncScoutWorkflow(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncScoutWorkflow(true)});
-async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();loadScoutQuality();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList()}
+async function loadScout(){try{const r=await fetch('scout.json?'+Date.now());if(!r.ok)throw 0;scout=await r.json()}catch{scout={candidates:[],missing:true}}scout.candidates=(scout.candidates||[]).map(p=>({...p,stats_scope:p.stats_scope||scout.stats_scope||LEGACY_SCOPE,recent_scope:p.recent_scope||scout.stats_scope||LEGACY_SCOPE,recent_at:p.recent_at||(hasRecent(p)?scout.observed_at||scout.generated_at:null),recent_at_estimated:!!p.recent_at_estimated||!p.recent_at&&hasRecent(p)}));recentScoutIndex=new Map(scout.candidates.filter(hasRecent).map(p=>[String(p.id),p]));scoutIndex=new Map(scout.candidates.map(p=>[String(p.id),p]));renderScout();loadTomatoCoverage();loadScoutQuality();if($('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))renderList();try{globalThis.SOLXOps?.scheduleAudit(scout)}catch{}}
 async function loadTomatoCoverage(){
   const el=$('tomato-coverage');try{const r=await fetch('data/tomato-status.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const x=await r.json();const local=x.local??0;if(!Number.isInteger(x.total)||!Number.isInteger(x.ok)||!Number.isInteger(x.pending)||!Number.isInteger(x.unavailable)||!Number.isInteger(local)||x.total!==x.ok+x.pending+x.unavailable+local)return;
   const reason={'missing-key':'API-Schlüssel fehlt','authorization':'API-Zugriff verweigert','deadline':'Zeitgrenze des GitHub-Runners','retry-scheduled':'Wartezeit der API','request-rejected':'API-Anfrage abgelehnt'}[x.status];

@@ -14,6 +14,14 @@
     const m=event.data;
     if(event.source!==window || event.origin!==location.origin || m?.channel!==CHANNEL) return;
     if(m.type==='ping'){reply('ready',{version:VERSION});return;}
+    // Read-only, bounded status request; never reaches the invitation send path.
+    if(m.type==='status-query'){
+      const requestId=String(m.requestId||'');if(!/^[a-zA-Z0-9-]{8,80}$/.test(requestId)||!Array.isArray(m.tasks))return;
+      if(busy){reply('status-result',{requestId,result:{state:'blocked',message:'Eine Einladung läuft gerade.'}});return;}
+      try{const result=await chrome.runtime.sendMessage({type:'SOLX_INVITE_STATUS',tasks:m.tasks});reply('status-result',{requestId,result});}
+      catch{reply('status-result',{requestId,result:{state:'blocked',message:'WG-Statusabgleich nicht erreichbar.'}});}
+      return;
+    }
     if(m.type!=='send')return;
     const id=String(m.account), requestId=String(m.requestId||'');
     if(busy || !permit || permit.id!==id || Date.now()-permit.at>30000 || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)){
