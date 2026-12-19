@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "SOLX Clan-Einladungen",
+  "version": "0.1.0",
+  "description": "Einzeln ausgelöste Claneinladungen für die SOLX-Rekrutierungsseite.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://eu.wargaming.net/*"],
+  "background": {"service_worker": "worker.js"},
+  "content_scripts": [{
+    "matches": ["https://anno2003-tm.github.io/Solis-rekrutierung/*"],
+    "js": ["site.js"],
+    "run_at": "document_start"
+  }]
+}
