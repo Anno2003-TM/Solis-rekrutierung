@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const CHANNEL = 'solx-clan-invite-v1';
+  const VERSION = chrome.runtime.getManifest().version;
   let permit = null, busy = false;
   const reply = (type, fields={}) => window.postMessage({channel:CHANNEL,type,...fields}, location.origin);
   // Only a real click on a specific candidate may authorize a request. No timer-initiated sends.
@@ -12,7 +13,7 @@
   window.addEventListener('message', async event => {
     const m=event.data;
     if(event.source!==window || event.origin!==location.origin || m?.channel!==CHANNEL) return;
-    if(m.type==='ping'){reply('ready');return;}
+    if(m.type==='ping'){reply('ready',{version:VERSION});return;}
     if(m.type!=='send')return;
     const id=String(m.account), requestId=String(m.requestId||'');
     if(busy || !permit || permit.id!==id || Date.now()-permit.at>30000 || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)){
@@ -25,5 +26,5 @@
     }catch{reply('result',{requestId,result:{state:'unknown',message:'Verbindung zur Erweiterung unterbrochen. Bitte vor einem neuen Versuch im Clanportal prüfen.'}});}
     finally{busy=false;}
   });
-  reply('ready');
+  reply('ready',{version:VERSION});
 })();

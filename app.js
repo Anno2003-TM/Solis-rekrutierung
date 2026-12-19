@@ -601,6 +601,33 @@ async function readRecruitmentCompatibility(){
 }
 const inviteChannel='solx-clan-invite-v1';
 let inviteExtensionReady=false;
+// The page declares the current ZIP version; the installed content script only
+// reports its own manifest version. No remote code, permissions or updater process.
+function parseInviteVersion(value){
+  if(typeof value!=='string'||!/^\d{1,5}(?:\.\d{1,5}){0,3}$/.test(value))return null;
+  const parts=value.split('.').map(Number);
+  if(parts.some(n=>n>65535))return null;
+  return [...parts,0,0,0,0].slice(0,4);
+}
+function inviteVersionOlder(installed,latest){
+  const a=parseInviteVersion(installed),b=parseInviteVersion(latest);
+  if(!a||!b)return null;
+  for(let i=0;i<4;i++){if(a[i]!==b[i])return a[i]<b[i];}
+  return false;
+}
+function updateInviteDownload(installed){
+  const link=document.getElementById('invite-download'),status=document.getElementById('invite-version-status');
+  if(!link||!status)return;
+  const latest=link.dataset.latestVersion,older=inviteVersionOlder(installed,latest);
+  if(!parseInviteVersion(latest))return;
+  const known=older!==null,update=older===true||!known;
+  link.dataset.update=update?'true':'false';
+  link.textContent=update?'Erweiterung aktualisieren':'Browser-Erweiterung';
+  const detail=known?(older?'Installiert: v'+installed+' · Update v'+latest+' verfügbar':'Installiert: v'+installed+' · Aktuell'):'Erweiterung erkannt · Version unbekannt; bitte einmal auf v'+latest+' aktualisieren';
+  status.textContent=detail;
+  link.title=detail+' · ZIP herunterladen';
+  link.setAttribute('aria-label',detail+' · ZIP herunterladen');
+}
 const invitePendingReplies=new Map();
 const inviteAttemptKey='clan-invite-attempts-v1';
 const inviteMarker='WG-Claneinladung bestätigt';
@@ -622,7 +649,7 @@ function inviteBtn(p,source){
 }
 window.addEventListener('message',e=>{
   const m=e.data;if(e.source!==window||e.origin!==location.origin||m?.channel!==inviteChannel)return;
-  if(m.type==='ready'){inviteExtensionReady=true;return;}
+  if(m.type==='ready'){inviteExtensionReady=true;updateInviteDownload(m.version);return;}
   if(m.type==='result')invitePendingReplies.get(m.requestId)?.(m.result);
 });
 window.postMessage({channel:inviteChannel,type:'ping'},location.origin);
@@ -685,7 +712,7 @@ async function openReservedDraft(p,text,kind="chat"){
   try{
     uri=draftUri(p,text); // validate text and recipient before reserving
     if(inviting){
-      if(!inviteExtensionReady)throw new Error('Bitte die Browser-Erweiterung SOLX Clan-Einladungen aus den Einstellungen installieren und diese Seite neu laden.');
+      if(!inviteExtensionReady)throw new Error('Bitte die Browser-Erweiterung SOLX Clan-Einladungen oben im Menü herunterladen, installieren und diese Seite neu laden.');
       if(p.clan!==null||inviteAlready(p))throw new Error('Einladung nicht möglich oder bereits ausgelöst. Bitte den WG-Status prüfen.');
       text=String(text).trim();if(!text||text.length>500)throw new Error('Die Clanlos-Vorlage darf für eine WG-Einladung maximal 500 Zeichen haben.');
     }
