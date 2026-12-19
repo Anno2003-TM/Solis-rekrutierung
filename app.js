@@ -997,7 +997,34 @@ async function loadScoutQuality(){
     if(Array.isArray(q.issues)&&q.issues.length)el.textContent+=' · '+q.issues.join(' · ');
     if(warnings.length)el.textContent+=' · '+warnings.join(' · ');
     el.hidden=false;
+    showScoutAlert(q);
   }catch{}
+}
+// Deutlicher Hinweis oben auf jeder Seite, wenn der letzte Scout-Lauf nicht veröffentlicht wurde oder die Daten alt sind
+const SCOUT_RUN_HOURS_UTC=[2,6,10,14,18,22]; // Hauptlauf 2:07 UTC, sonst Nachhol-Läufe (siehe scout.yml)
+function nextScoutRun(now=new Date()){for(let d=0;d<2;d++)for(const h of SCOUT_RUN_HOURS_UTC){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+d,h,7));if(t>now)return t}return null}
+function plainIssue(s){s=String(s||'');
+  if(/vor Abschluss fehlgeschlagen/i.test(s))return 'Der Lauf wurde vorzeitig beendet (abgebrochen oder Programmfehler).';
+  if(/Tomato/i.test(s))return 'tomato.gg hat nicht alle Recent-Werte geliefert.';
+  if(/Messzähler|Spielerdaten/i.test(s))return 'Ein Teil der Spielerdaten war unstimmig.';
+  if(/Clan/i.test(s))return 'Wargaming hat zu viele Clan-Daten nicht geliefert.';
+  if(/WG-API|Abfragen/i.test(s))return 'Zu viele Wargaming-Abfragen sind fehlgeschlagen.';
+  if(/Rückgang/i.test(s))return 'Ungewöhnlich wenige Treffer im Vergleich zum letzten Lauf (Schutz vor Fehldaten).';
+  return s;}
+function showScoutAlert(q){
+  const el=$('scout-alert');if(!el||!scout||scout.missing)return;
+  const fmtT=v=>new Date(v).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const ageH=(Date.now()-Date.parse(scout.generated_at))/36e5,failed=q?.status==='blocked'&&Date.parse(q.attempt_at)>Date.parse(scout.generated_at);
+  const stale=ageH>30;
+  if(!failed&&!stale){el.hidden=true;return}
+  const reasons=[...new Set((q?.issues||[]).map(plainIssue))],next=nextScoutRun();
+  el.classList.toggle('bad',stale);el.classList.toggle('warn',!stale);
+  el.innerHTML='<b>'+(stale?'⚠ Vorschläge sind veraltet':'⚠ Letzter Scout-Lauf nicht veröffentlicht')+'</b> · '+
+    (failed&&q.attempt_at?'Versuch vom '+esc(fmtT(q.attempt_at))+(reasons.length?': '+esc(reasons.join(' ')):'')+' · ':'')+
+    'Angezeigt wird der Stand vom '+esc(fmtT(scout.generated_at))+(stale?' (über '+Math.floor(ageH)+' Std. alt)':'')+'.'+
+    (next?' Nächster automatischer Versuch: '+esc(fmtT(next))+'.':'')+
+    ' <a href="https://github.com/Anno2003-TM/Solis-rekrutierung/actions" target="_blank" rel="noopener">Läufe ansehen</a>';
+  el.hidden=false;
 }
 const scoutUndoStack=[];
 const undoWindowMs=30000;
