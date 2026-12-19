@@ -1,4 +1,4 @@
-SOLX Clan-Einladungen 0.1.1 (Testversion)
+SOLX Clan-Einladungen 0.1.2 (Testversion)
 ========================================
 1. ZIP in einen festen Ordner entpacken (nicht nach Installation löschen).
 2. In Brave brave://extensions/ öffnen; bei Chrome chrome://extensions/.
@@ -7,13 +7,14 @@ SOLX Clan-Einladungen 0.1.1 (Testversion)
 5. In demselben Browser bei eu.wargaming.net mit deinem SOLX-Rekrutierungskonto
    angemeldet sein; SOLX-Rekrutierungsseite neu laden.
 6. Nur bei einem passenden clanlosen Kandidaten auf „Zum Clan einladen“ klicken.
-   Die Erweiterung öffnet das WG-Formular sichtbar, prüft Empfänger und SOLX,
+   Die Erweiterung öffnet das WG-Formular in einem Hintergrund-Tab, prüft Empfänger und SOLX,
    füllt den Clanlos-Text aus und löst den Versand genau einmal aus.
    „In WoT öffnen“ bleibt unverändert verfügbar.
 
 Kein Massenversand, keine Warteschlange, keine Hintergrundkampagne, keine Wiederholung.
 Keine Anmeldedaten oder Cookies werden gelesen oder gespeichert. Der WG-Tab nutzt
 deine bestehende Anmeldung. Der Einladungstext wird nur an das WG-Formular übergeben.
+Bei bestätigtem Versand wird der WG-Tab geschlossen und Angeschrieben gesetzt.
 Bei unklarem Versandstatus: im geöffneten WG-Tab prüfen, NICHT erneut senden.
 Die Erweiterung ist nicht von WG freigegeben. Ein-Klick-Versand kann gegen die
 WG-Regeln verstoßen. Benutzung auf eigenes Risiko. Das WG-Formular kann sich ändern;

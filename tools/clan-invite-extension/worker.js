@@ -9,6 +9,7 @@ function validated(m,sender){
   return {account,name,text};
 }
 function targetUrl(task){return 'https://eu.wargaming.net/clans/wot/search/?language=de#wgsearch&type=accounts&search='+encodeURIComponent(task.name)+'&account_id='+encodeURIComponent(task.account)+'&limit=10';}
+function isTargetPage(url,task){try{const u=new URL(url),q=new URLSearchParams(u.hash.slice(1));return u.origin==='https://eu.wargaming.net'&&u.pathname==='/clans/wot/search/'&&q.get('account_id')===task.account&&q.get('search')===task.name;}catch{return false;}}
 async function loaded(tabId){
   const until=Date.now()+13000;
   while(Date.now()<until){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete')return;await new Promise(r=>setTimeout(r,150));}
@@ -17,15 +18,27 @@ async function loaded(tabId){
 async function execute(task,sourceTabId){
   let injected=false;
   try{
-    const tab=await chrome.tabs.create({url:targetUrl(task),active:true});
+    // Keep the officer on SOLX. The ordinary WG form is rendered in a separate
+    // inactive tab; no pointer movement or simulated physical mouse input is used.
+    const tab=await chrome.tabs.create({url:targetUrl(task),active:false});
     await loaded(tab.id);
     injected=true;
     const r=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:submitSingleInvite,args:[task]});
-    const result=r?.[0]?.result;
+    let result=r?.[0]?.result;
+    if(result?.state==='unknown'){
+      // The form may not update in place. Reload the SAME player once, and only
+      // inspect the persisted receipt. This does not execute another submit.
+      try{const current=await chrome.tabs.get(tab.id);if(isTargetPage(current.url,task)){
+        await chrome.tabs.reload(tab.id);
+        await loaded(tab.id);
+        const checked=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:submitSingleInvite,args:[task,true]});
+        if(checked?.[0]?.result?.state==='sent')result=checked[0].result;
+      }}catch{}
+    }
     if(result?.state==='sent'){
       // Only close our own, newly opened WG tab after an acknowledgement. On an uncertain
       // result leave it open so the officer can inspect it. Never touch other WG tabs.
-      try{const current=await chrome.tabs.get(tab.id);if(current.url===targetUrl(task)){await chrome.tabs.update(sourceTabId,{active:true});await chrome.tabs.remove(tab.id);}}catch{}
+      try{const current=await chrome.tabs.get(tab.id);if(isTargetPage(current.url,task)){if(current.active)await chrome.tabs.update(sourceTabId,{active:true});await chrome.tabs.remove(tab.id);}}catch{}
     }
     return result&&['sent','blocked','unknown'].includes(result.state)?result:{state:'unknown',message:'WG hat den Versandstatus nicht bestätigt.'};
   }catch{return injected?{state:'unknown',message:'Versandstatus unbekannt. Bitte im WG-Portal prüfen.'}:{state:'blocked',message:'WG-Seite konnte nicht geöffnet werden. Keine Einladung gesendet.'};}
