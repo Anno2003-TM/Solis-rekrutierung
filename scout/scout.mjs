@@ -111,7 +111,7 @@ async function checkedBatch(group,keys,path,params,keyField,validate,unavailable
   }
   return auditBatch(audit,group,keys,data,validate,unavailable);
 }
-function checkBatches(){const issues=batchProblems(audit);if(skipped){const msg='WG-API: '+skipped+' Abfragen fehlgeschlagen';if(skippedOk(skipped,calls)){if(!audit.warnings.includes(msg))audit.warnings.push(msg+' (toleriert)')}else issues.push(msg)}if(issues.length)block(issues,{groups:audit.groups},audit.warnings)}
+function checkBatches(){const issues=batchProblems(audit);if(skipped){const msg='WG-API: '+skipped+' Abfragen fehlgeschlagen';if(skippedOk(skipped,calls)){if(!audit.warnings.includes(msg+' (toleriert)'))audit.warnings.push(msg+' (toleriert)')}else issues.push(msg)}if(issues.length)block(issues,{groups:audit.groups},audit.warnings)}
 function stageFiles(){mkdirSync(STATE_DIR,{recursive:true});atomic(STAGE,staged);return createHash('sha256').update(readFileSync(STAGE)).digest('hex')}
 function loadStage(state){try{const bytes=readFileSync(STAGE);if(state.quality_version!==QUALITY_VERSION||state.stage_hash!==createHash('sha256').update(bytes).digest('hex'))return null;const files=JSON.parse(bytes);if(!files||!['members.json','leavers.json','history.json','histcursor.json'].every(k=>Object.hasOwn(files,k))||!Object.keys(files).every(k=>allowedStage.has(k)))return null;return files}catch{return null}}
 const DEADLINE=Date.now()+320*60000; // leave time for Actions cache save and publishing
@@ -336,7 +336,7 @@ async function main() {
   const HIST = new URL('../data/history.json', import.meta.url);
   const hist = existsSync(HIST) ? JSON.parse(readFileSync(HIST, 'utf8')) : {};
   const today = Math.floor(Date.now() / 864e5);
-  let wgMissing=0;
+  let wgMissing=0,inconsistent=0;
   let previousPlayers=new Map();
   try{const prior=JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8'));if(prior.tank_catalog===tankCatalog)previousPlayers=new Map((prior.candidates||[]).map(p=>[String(p.id),p]));}catch{}
   const eligible = (await pool(pre, 4, async a => {
@@ -348,8 +348,9 @@ async function main() {
     for (const x of t) { const id = String(x.tank_id); if (!meta.has(id) || !x.all?.battles) continue;
       b += x.all.battles; d += x.all.damage_dealt; w += x.all.wins; top.push({ n: t10[id], b: x.all.battles, dpg: Math.round(x.all.damage_dealt / x.all.battles) }); }
     const observedAt=new Date().toISOString(), observedDay=Math.floor(Date.parse(observedAt)/864e5);
-    const h=record(hist[a.account_id],[observedDay,b,d,w,a.statistics.all.battles,historyScope,observedAt]);
-    if(!h){wgMissing++;if(!audit.issues.includes('Inkonsistente Messzähler'))audit.issues.push('Inkonsistente Messzähler');return null;}
+    // account/info stammt aus einem früheren Schritt; wer inzwischen weitergespielt hat, hat mehr T10- als Gesamtgefechte -> angleichen
+    const h=record(hist[a.account_id],[observedDay,b,d,w,Math.max(a.statistics.all.battles,b),historyScope,observedAt]);
+    if(!h){wgMissing++;inconsistent++;return null;}
     hist[a.account_id]=h;
     const own=ownMeasurements(h,historyScope,C.recentMinBattles);
     const base = h.find(e => e[0] >= observedDay - C.recentDays - 1 && e[5] === historyScope);
@@ -379,6 +380,7 @@ async function main() {
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});
   staged['history.json']=hist; // only promote after final acceptance
   const snapshotInfo={stats_scope:STATS_SCOPE,tank_catalog:tankCatalog,tier10_count:meta.size,full_scan:full,criteria:C,scanned_clans:infos.length,german_clans:german.length,target_clans:targets.length,prefiltered:pre.length,tracked:Object.keys(hist).length,api_calls:calls,wg_missing:wgMissing,discovery_minutes:+((Date.now()-t0)/60000).toFixed(1)};
+  if(inconsistent){const msg='Inkonsistente Messzähler bei '+inconsistent+' Spielern';if(inconsistent<=Math.max(5,Math.floor(pre.length*.01)))audit.warnings.push(msg+' (toleriert)');else audit.issues.push(msg);}
   const issues=discoveryIssues(audit,{...snapshotInfo,skipped,partial:!scannedAll},prior);if(issues.length)block([...new Set(issues)],{...snapshotInfo,groups:audit.groups},audit.warnings);
   snapshotInfo.discovery_quality={version:QUALITY_VERSION,groups:audit.groups,warnings:audit.warnings};
   const state={quality_version:QUALITY_VERSION,stage_hash:stageFiles(),version:TOMATO_STATE_VERSION,scope:STATS_SCOPE,status:'pending',created_at:new Date().toISOString(),tankIds:[...meta],players:eligible,info:snapshotInfo,requests:0};
