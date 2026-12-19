@@ -302,7 +302,7 @@ function renderResults(){
     const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
       <div><h3 style="font-size:26px">${detailButton(p,"results")} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':inC.reserved_by?' (reserviert für <span class="recruiter-name">'+esc(inC.reserved_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
-      <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inList?(reservedActions(p)||`<button class="btn alt" disabled>Auf der Liste</button>`):`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
+      <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inviteBtn(p,"results")}${inList?(reservedActions(p)||`<button class="btn alt" disabled>Auf der Liste</button>`):`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
        <div><div class="note">T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
        <div><div class="note">Gefechte auf T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate auf T10: ${fmt(p.mwr,1)} %</div></div>
@@ -455,7 +455,7 @@ function renderList(){
   $('empty').style.display=ps.length?'none':'';
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell">${detailButton(p,"list")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
+   <td class="player-cell">${detailButton(p,"list")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")}${inviteBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
    <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select></td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
@@ -599,6 +599,60 @@ async function readRecruitmentCompatibility(){
     else el.textContent='WoT '+version+' – GitHub wartet auf die Chat-Schnittstellenprüfung vom PC.';
   }catch{el.textContent='GitHub-Kompatibilitätsstatus derzeit nicht verfügbar. Das Setup prüft weiterhin die lokale WoT-Version.';}
 }
+const inviteChannel='solx-clan-invite-v1';
+let inviteExtensionReady=false;
+const invitePendingReplies=new Map();
+const inviteAttemptKey='clan-invite-attempts-v1';
+const inviteMarker='WG-Claneinladung bestätigt';
+function inviteAttempts(){return load(inviteAttemptKey,{})||{}}
+function rememberInvite(id,state){const a=inviteAttempts();if(state)a[id]={state,at:Date.now()};else delete a[id];save(inviteAttemptKey,a)}
+function inviteAlready(p){const entry=cands.find(c=>String(c.id)===String(p.id));return String(entry?.note||p.note||'').includes(inviteMarker)||!!inviteAttempts()[String(p.id)];}
+function inviteBtn(p,source){
+  if(p?.clan!==null||isSolxMember(p))return '';
+  const entry=cands.find(c=>String(c.id)===String(p.id));
+  if(recruitment.blocked(entry||p,me())||isRevisit(entry))return '';
+  if(inviteAlready(p)){
+    const attempt=inviteAttempts()[String(p.id)]?.state;
+    if(String(entry?.note||p.note||'').includes(inviteMarker)||attempt==='sent')return '<button class="btn alt clan-invite" disabled> Eingeladen</button>';
+    if(attempt==='pending'&&draftPending.has(String(p.id)))return '<button class="btn alt clan-invite" disabled>Wird gesendet …</button>';
+    const link='https://eu.wargaming.net/clans/wot/search/?language=de#wgsearch&type=accounts&search='+encodeURIComponent(p.name)+'&account_id='+encodeURIComponent(p.id)+'&limit=10';
+    return `<a class="btn alt clan-invite" href="${esc(link)}" target="_blank" rel="noopener" title="Unklarer Versandstatus. Direkt im Portal prüfen, ohne automatisch erneut zu senden.">Einladung prüfen</a>`;
+  }
+  return `<button class="btn alt clan-invite" data-clan-invite="${esc(p.id)}" data-wot-source="${esc(source)}" title="Eine einzelne Einladung mit der Clanlos-Vorlage über die WG-Webseite senden">Zum Clan einladen</button>`;
+}
+window.addEventListener('message',e=>{
+  const m=e.data;if(e.source!==window||e.origin!==location.origin||m?.channel!==inviteChannel)return;
+  if(m.type==='ready'){inviteExtensionReady=true;return;}
+  if(m.type==='result')invitePendingReplies.get(m.requestId)?.(m.result);
+});
+window.postMessage({channel:inviteChannel,type:'ping'},location.origin);
+function requestClanInvite(p,text){
+  return new Promise(resolve=>{
+    const requestId=crypto.randomUUID();
+    const done=r=>{clearTimeout(timer);invitePendingReplies.delete(requestId);resolve(r&&['sent','blocked','unknown'].includes(r.state)?r:{state:'unknown',message:'Versandstatus unbekannt. Bitte im WG-Portal prüfen.'})};
+    const timer=setTimeout(()=>done({state:'unknown',message:'Keine Rückmeldung vom WG-Portal. Bitte dort prüfen; nicht erneut senden.'}),45000);
+    invitePendingReplies.set(requestId,done);
+    window.postMessage({channel:inviteChannel,type:'send',requestId,account:String(p.id),name:p.name,text},location.origin);
+  });
+}
+async function recordClanInvite(p,actor){
+  const id=String(p.id);let c=cands.find(x=>String(x.id)===id);
+  if(recruitment.ownsReservation(c,actor))await finishDraftReservation(id,false);
+  if(SHARED)await syncList();
+  c=cands.find(x=>String(x.id)===id);
+  if(!c||!sameNick(c.contacted_by,actor))throw new Error('Einladung bestätigt, aber Rekrutierer konnte nicht gespeichert werden. Bitte Liste prüfen.');
+  if(!String(c.note||'').includes(inviteMarker)){
+    const msg=inviteMarker+' ('+new Date().toLocaleString('de-DE')+' · '+actor+')';
+    const note=String(c.note||'')+(c.note?'\n':'')+msg;
+    if(note.length>2000)throw new Error('Einladung bestätigt, aber die Notiz ist voll. Bestehende Notiz wurde nicht verändert.');
+    if(SHARED){
+      if(!c.updated_at)throw new Error('Einladung bestätigt, Kandidatenliste bitte neu laden.');
+      const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(id)+'&updated_at=eq.'+encodeURIComponent(c.updated_at),{note,updated_by:actor},'return=representation');
+      if(!Array.isArray(rows)||!rows.length)throw new Error('Einladung bestätigt, aber Notiz wurde gleichzeitig geändert. Bitte Liste prüfen.');
+      upsertCandidateState(fromRow(rows[0]));
+    }else{c.note=note;persist();}
+  }
+}
 function draftBtn(p,source){
   const entry=cands.find(c=>String(c.id)===String(p.id));if(isRevisit(entry))return '<button class="btn alt" disabled title="Wiedervorlage: Kandidatenstatus zuerst in der Liste wieder öffnen">In WoT öffnen</button>';if(recruitment.blocked(entry||p,me())||isSolxMember(p))return '';
   return `<button class="btn alt" data-wot-draft="${esc(p.id)}" data-wot-source="${esc(source)}" title="Spieler für dich reservieren und ungesendeten Chatentwurf in WoT öffnen">In WoT öffnen</button>`;
@@ -621,12 +675,18 @@ function reservationCandidate(p,actor){
   const n=recentView(p),stamp=new Date().toISOString();
   return {...n,clanAct:clanOf(n),status:'Neu',note:'',added:Date.now(),added_by:actor,updated_by:actor,updated_at:stamp,contacted_by:null,contacted_at:null,reserved_by:actor,reserved_at:stamp};
 }
-async function openReservedDraft(p,text){
+async function openReservedDraft(p,text,kind="chat"){
+  const inviting=kind==="invite";
   const id=String(p?.id),actor=me(),origin=document.querySelector('section.on')?.id;
   if(draftPending.has(id))return;
   let uri;
   try{
     uri=draftUri(p,text); // validate text and recipient before reserving
+    if(inviting){
+      if(!inviteExtensionReady)throw new Error('Bitte die Browser-Erweiterung SOLX Clan-Einladungen aus den Einstellungen installieren und diese Seite neu laden.');
+      if(p.clan!==null||inviteAlready(p))throw new Error('Einladung nicht möglich oder bereits ausgelöst. Bitte den WG-Status prüfen.');
+      text=String(text).trim();if(!text||text.length>500)throw new Error('Die Clanlos-Vorlage darf für eine WG-Einladung maximal 500 Zeichen haben.');
+    }
     if(isSolxMember(p))throw new Error('Dieser Spieler ist bereits bei SOLX.');
     if(!/^[A-Za-z0-9_-]{2,24}$/.test(actor))throw new Error('Bitte zuerst einen gültigen WoT-Namen hinterlegen.');
     if(SHARED&&!$('ckey').value.trim())throw new Error('Bitte zuerst das Clan-Passwort hinterlegen.');
@@ -650,8 +710,25 @@ async function openReservedDraft(p,text){
     const c=local();return c&&c.status==='Neu'&&!c.reserved_by&&!c.contacted_by?{...c,reserved_by:actor,reserved_at:new Date().toISOString(),updated_by:actor}:null;
   };
   try{
+    if(inviting){
+      const live=(await accInfo([id],'nickname,clan_id'))[id];
+      if(!live||!sameNick(live.nickname,p.name)||!Object.prototype.hasOwnProperty.call(live,'clan_id')||!(live.clan_id===null||live.clan_id===0))throw new Error('Die WG-API bestätigt den Spieler nicht eindeutig als clanlos. Keine Einladung gesendet.');
+    }
     const result=await recruitment.reserveForDraft({actor,known,read,insert,reserve,onObserved:upsertCandidateState});
     ensureActor();
+    if(inviting){
+      clearTimeout(timeout);
+      if(document.querySelector('section.on')?.id!==origin){draftNotice('Reserviert – Einladung nicht ausgelöst, da die Ansicht gewechselt wurde.');refreshDraftViews();return;}
+      if(String(result.entry?.note||'').includes(inviteMarker))throw new Error('Einladung bereits gespeichert.');
+      // Remember before sending; unknown outcomes never get retried automatically.
+      rememberInvite(id,'pending');draftNotice('Einladung wird über das WG-Portal gesendet …');refreshDraftViews();
+      const response=await requestClanInvite(p,text);
+      if(response.state==='blocked'){rememberInvite(id,null);draftNotice(response.message,true);return;}
+      if(response.state==='sent'){
+        rememberInvite(id,'sent');await recordClanInvite(p,actor);draftNotice(p.name+' wurde eingeladen. Rekrutierer und Versand gespeichert.');
+      }else{rememberInvite(id,'unknown');draftNotice(response.message,true);}
+      return;
+    }
     const msg=result.status==='reserved'?'Für dich reserviert. WoT-Chat wird geöffnet. Empfänger und Text prüfen, selbst Enter drücken und danach als angeschrieben markieren.':'Bereits dein Kontakt. Entwurf prüfen und selbst Enter drücken.';
     if(document.querySelector('section.on')?.id!==origin){draftNotice(result.status==='reserved'?'Für dich reserviert – in der Kandidatenliste kannst du den Entwurf erneut öffnen.':'Kontakt bestätigt. Öffne den Entwurf erneut.');refreshDraftViews();return;}
     draftNotice(msg);
@@ -662,7 +739,7 @@ async function openReservedDraft(p,text){
     draftNotice(controller.signal.aborted?'Reservierung nicht rechtzeitig bestätigt. Bitte erneut klicken; eine bereits gespeicherte Reservierung bleibt bei dir.':e.message,true);
     refreshDraftViews();
     if(SHARED)syncScoutWorkflow(true);
-  }finally{clearTimeout(timeout);draftPending.delete(id);}
+  }finally{clearTimeout(timeout);draftPending.delete(id);if(inviting)refreshDraftViews();}
 }
 function reservedActions(p){
   const entry=cands.find(c=>String(c.id)===String(p.id));
@@ -689,11 +766,12 @@ async function finishDraftReservation(id,release){
 }
 document.addEventListener('click',e=>{
   const action=e.target.closest('[data-reserved-action]');if(action&&e.isTrusted){if(action.disabled)return;action.disabled=true;finishDraftReservation(action.dataset.reservedId,action.dataset.reservedAction==='release').finally(()=>{action.disabled=false});return;}
-  const b=e.target.closest('[data-wot-draft]');if(!b||!e.isTrusted||b.disabled)return;
+  const b=e.target.closest('[data-wot-draft],[data-clan-invite]');if(!b||!e.isTrusted||b.disabled)return;
+  const inviting=b.hasAttribute('data-clan-invite');
   const source=b.dataset.wotSource==='results'?last:b.dataset.wotSource==='list'?cands:(scout?.candidates||[]);
-  const p=source.find(x=>String(x.id)===b.dataset.wotDraft);
+  const p=source.find(x=>String(x.id)===(inviting?b.dataset.clanInvite:b.dataset.wotDraft));
   if(!p||!Object.prototype.hasOwnProperty.call(p,'clan')){candidateMsg('Clanzugehörigkeit nicht bekannt. Bitte Spieler neu prüfen.',true);return;}
-  b.disabled=true;openReservedDraft(p,textFor(p,templateFor(p))).finally(()=>{b.disabled=false;});
+  b.disabled=true;openReservedDraft(p,textFor(p,inviting?"Clanlos":templateFor(p)),inviting?"invite":"chat").finally(()=>{b.disabled=false;});
 });
 function knownPlayers(){return [...last,...(scout?.candidates||[]),...cands]}
 function knownPlayer(n){return knownPlayers().find(p=>String(p.name).toLowerCase()===String(n).trim().toLowerCase())}
@@ -936,7 +1014,7 @@ function renderScout(){
    <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
    <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
-   <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${ownReserved.has(String(p.id))?reservedActions(p):known.has(String(p.id))?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
+   <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${inviteBtn(p,"scout")}${ownReserved.has(String(p.id))?reservedActions(p):known.has(String(p.id))?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   drawColumnPicker('stable',scoutMode==='poach'?'poach':'scout');applyColumns('stable',scoutMode==='poach'?'poach':'scout');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
@@ -1203,3 +1281,4 @@ if(SHARED&&$('ckey').value)syncList().then(()=>{renderScout();if(rosterTabActive
 else if($('scout').classList.contains('on'))refreshSolxRoster();
 if((!$('appid').value&&!CFG.appId)||!me()||(SHARED&&!$('ckey').value))tab('set');
 }
+

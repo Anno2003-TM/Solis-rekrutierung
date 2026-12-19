@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261218-direct-reservation">
+<link rel="stylesheet" href="solis.css?v=20261219-clan-invite-010">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -155,7 +155,7 @@
 <p class="note">Dein Name wird beim Hinzufügen und beim Anschreiben zugeordnet. Dein Profil und Clan-Passwort bleiben in diesem Browser gespeichert.</p>
 <div class="row"><button class="btn" id="saveall">Speichern</button><span class="note" id="savest" aria-live="polite"></span></div>
 </div>
-<div class="card"><h3>Anno Rekrutierungs Manager</h3><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Den Manager kannst du oben im Menü herunterladen. Aslain stellt die Mod dank der Sicherung wie bei Anno Mods automatisch wieder her. Nach WoT-Patches das Setup zur Kompatibilitätsprüfung erneut ausführen. Die Standardvorlagen berücksichtigen das WoT-Chatlimit und erklären den aktuellen Clanaufbau. Eigene Textänderungen bleiben erhalten.</p><p class="note">Setup v0.1.1 · Aslain-Schutz · Windows · eigenständig</p><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p><p class="note" id="recruitment-compatibility-status" aria-live="polite">Letzter lokaler Test: WoT EU 2.4.2.2. GitHub-Kompatibilitätsstatus wird geladen …</p></div>
+<div class="card"><h3>Anno Rekrutierungs Manager</h3><p class="note" id="chat-bridge-note">Benötigt den lokal installierten Anno Rekrutierungs Manager. Du prüfst Empfänger und Text und sendest selbst mit Enter. Der Kandidatenstatus wird dabei nicht geändert. Den Manager kannst du oben im Menü herunterladen. Aslain stellt die Mod dank der Sicherung wie bei Anno Mods automatisch wieder her. Nach WoT-Patches das Setup zur Kompatibilitätsprüfung erneut ausführen. Die Standardvorlagen berücksichtigen das WoT-Chatlimit und erklären den aktuellen Clanaufbau. Eigene Textänderungen bleiben erhalten.</p><p class="note">Setup v0.1.1 · Aslain-Schutz · Windows · eigenständig</p><h3>Clan-Einladungen im Browser</h3><p class="note">Bei clanlosen Kandidaten kannst du zusätzlich „Zum Clan einladen“ wählen. Jede Einladung wird separat durch deinen Klick ausgelöst. Dazu benötigst du die lokale Browser-Erweiterung und eine aktive WG-Anmeldung mit Rekrutierungsrechten für SOLX. Die WG-Freigabe für diese Automatisierung ist nicht bestätigt.</p><div class="row"><a class="btn alt" href="downloads/SOLX-Clan-Einladungen-0.1.0.zip" download>Browser-Erweiterung herunterladen</a></div><p class="note">Nach einem WoT-Patch: WoT schließen und das Setup erneut ausführen. Es erkennt den aktiven Modordner und prüft die Chat-Schnittstelle. Getestete Ausgangsversion: WoT EU 2.4.2.2.</p><p class="note" id="recruitment-compatibility-status" aria-live="polite">Letzter lokaler Test: WoT EU 2.4.2.2. GitHub-Kompatibilitätsstatus wird geladen …</p></div>
 <div class="card" id="apicard">
 <h2 style="font-size:28px">Wargaming-API</h2>
 <p class="note">Das Tool liest die öffentlichen Spielerdaten über die offizielle Wargaming-API. Dafür braucht es eine kostenlose Application-ID: auf <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> mit deinem WG-Konto anmelden, „Add application“, Typ <b>Mobile / Standalone</b>, Namen vergeben, die ID hier eintragen.</p>
@@ -192,7 +192,8 @@
 
 <script src="scout/recruitment.js?v=20261218-direct-reservation"></script>
 <script src="scout/requirements.js?v=20261218-central-rules"></script>
-<script src="app.js?v=20261218-central-rules"></script>
+<script src="app.js?v=20261219-clan-invite-010"></script>
 </body>
 </html>
+
 

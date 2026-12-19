@@ -1,0 +1,3 @@
+# Teststand 0.1.0
+
+30 isolierte Prüfungen bestanden: 15 Formular-/Versandpfade (Erfolg, unklare Rückmeldung, falsche Account-ID, Profil oder Clan, Clanmitgliedschaft, uneindeutiges Formular, vorhandene Einladung, Textlimit, geänderter Text, deaktivierter Versand, negatives Ergebnis); 7 Worker-Validierungen; 3 Ansichten mit unverändertem Chat und zusätzlichem Clanlos-Button; 5 Prüfungen der echten Einzelklick-Freigabe. JavaScript-Syntax aller Dateien geprüft. Es wurde keine echte Claneinladung versendet. Der WG-Livetest und eine ausdrückliche WG-Freigabe stehen aus. Veröffentlichung als opt-in Testversion mit manueller Installation der lokalen Erweiterung.
