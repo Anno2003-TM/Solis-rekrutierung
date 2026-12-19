@@ -1,4 +1,4 @@
-SOLX Clan-Einladungen 0.1.0 (Testversion)
+SOLX Clan-Einladungen 0.1.1 (Testversion)
 ========================================
 1. ZIP in einen festen Ordner entpacken (nicht nach Installation löschen).
 2. In Brave brave://extensions/ öffnen; bei Chrome chrome://extensions/.

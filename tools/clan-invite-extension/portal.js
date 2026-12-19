@@ -12,7 +12,9 @@ async function submitSingleInvite(task) {
   const until=async(fn,ms)=>{const end=Date.now()+ms;do{const x=fn();if(x)return x;await sleep(150)}while(Date.now()<end);return null;};
   const buttons=()=>all(document,'button,input[type="submit"],[role="button"]').filter(e=>/^(Einladung senden|Send Invite)$/i.test(text(e)||e.value||''));
   const hasCandidate=()=>all(document,'a[href]').some(a=>{try{const u=new URL(a.href);return u.hostname==='worldoftanks.eu'&&u.pathname===`/community/accounts/${task.account}-${task.name}/`&&/^(Profil des Spielers|Player profile)$/i.test(text(a));}catch{return false;}});
-  const hasSolx=()=>all(document,'a[href]').some(a=>{try{const u=new URL(a.href);return u.origin==='https://eu.wargaming.net'&&u.pathname==='/clans/wot/500163536/'&&/\[SOLX\]/i.test(text(a));}catch{return false;}});
+  // The official authenticated sidebar identifies the recruiter's clan. Its tag is
+  // hidden at narrower browser widths; the exact clan link remains present.
+  const hasSolx=()=>all(document,'#js-sidebar a[href]').some(a=>{try{const u=new URL(a.href);return u.origin==='https://eu.wargaming.net'&&u.pathname==='/clans/wot/500163536/';}catch{return false;}});
   const clanless=()=>/Der Spieler ist in keinem Clan\.|The player is not in a clan\./i.test(text(document.body));
   const alreadyPending=()=>/(?:bereits (?:eingeladen|eine Einladung)|Einladung (?:ist )?ausstehend|already (?:been )?(?:invited|sent)|pending invitation)/i.test(text(document.body));
   function form(){
