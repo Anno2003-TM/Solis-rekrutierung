@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SOLX Clan-Einladungen",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Einzeln ausgelöste Claneinladungen für die SOLX-Rekrutierungsseite.",
   "permissions": ["scripting"],
   "host_permissions": ["https://eu.wargaming.net/*"],

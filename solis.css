@@ -414,3 +414,14 @@ main{padding-left:20px;padding-right:20px}
 @media (max-width: 1600px) { .header-inner { flex-wrap:wrap; gap:12px; padding-top:10px; } .header-actions { margin-left:auto; padding-bottom:0; } nav { order:3; flex-basis:100%; min-height:48px; overflow-x:auto; scrollbar-width:thin; } }
 @media (max-width: 720px) { .header-actions .invite-download::after { content:'Erw. ↓'; } .header-actions .invite-download[data-update="true"]::after { content:'Update ↓'; } }
 @media (max-width: 540px) { .header-actions { flex-wrap:wrap; margin-left:0; flex-basis:100%; gap:5px; } .header-actions a,.header-actions button { min-width:0; } }
+
+/* Secondary diagnostics/portal status, no Scout layout/filters changed. */
+.ops-quality { margin-top:5px; }
+.ops-quality ul { margin:6px 0 0; padding-left:20px; color:var(--mute); font-size:12px; }
+.ops-sync-row { margin:10px 0 4px; align-items:center; flex-wrap:wrap; }
+.invite-state { display:block; font-size:11px; font-weight:600; color:var(--mute); margin-top:5px; }
+.invite-state-pending { color:var(--gold-text); }
+.invite-state-accepted { color:var(--ok); }
+.invite-state-expired,.invite-state-declined,.invite-state-withdrawn { color:var(--bad); }
+#overview .overview-table:has(#recruiter-stats) { min-width:1050px; }
+#recruiter-stats td:not(:first-child) { font-variant-numeric:tabular-nums; white-space:nowrap; }
