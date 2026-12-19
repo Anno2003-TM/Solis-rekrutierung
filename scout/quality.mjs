@@ -45,7 +45,12 @@ export function finalIssues(out,counts,prior,a,players){
   if(!['total','ok','local','unavailable','pending','missing','denied'].every(k=>whole(counts[k]))||counts.total!==counts.ok+counts.local+counts.unavailable+counts.pending||counts.unavailable!==counts.missing+counts.denied||counts.total!==players.length)issues.push('Tomato.gg: inkonsistente Abdeckung');
   if(counts.pending)issues.push('Tomato.gg: offene Abfragen');
   if(counts.unavailable>Math.max(2,Math.floor(counts.total*.05)))issues.push('Tomato.gg: ungewöhnlich viele nicht verfügbare Profile');
-  if(!players.every(validCandidate)||new Set(players.map(p=>String(p.id))).size!==players.length||!out.candidates.every(validCandidate)||new Set(out.candidates.map(p=>String(p.id))).size!==out.candidates.length)issues.push('Ungültige oder doppelte Spielerdaten');
+  // Einzelne kaputte Datensätze aussortieren statt den ganzen Lauf zu verwerfen
+  const few=(n,total)=>n<=Math.max(3,Math.floor(total*.01));
+  const badPlayers=players.filter(p=>!validCandidate(p)).length,badOut=out.candidates.filter(p=>!validCandidate(p)).length;
+  if(new Set(players.map(p=>String(p.id))).size!==players.length||new Set(out.candidates.map(p=>String(p.id))).size!==out.candidates.length)issues.push('Doppelte Spielerdaten');
+  if(!few(badPlayers,players.length)||!few(badOut,out.candidates.length))issues.push('Ungültige Spielerdaten ('+badPlayers+' Spieler, '+badOut+' Kandidaten)');
+  else if(badOut){out.candidates=out.candidates.filter(validCandidate);if(Array.isArray(a?.warnings))a.warnings.push(badOut+' ungültige Kandidaten aussortiert (toleriert)');}
   if(!out.candidates.length)issues.push('Leere Kandidatenliste');
   const comparable=prior?.stats_scope===out.stats_scope&&prior?.tank_catalog===out.tank_catalog&&JSON.stringify(prior?.criteria)===JSON.stringify(out.criteria);
   if(comparable&&prior?.candidates?.length>=20&&out.candidates.length<prior.candidates.length*.65)issues.push('Kandidatenzahl: ungewöhnlicher Rückgang ('+prior.candidates.length+' → '+out.candidates.length+')');

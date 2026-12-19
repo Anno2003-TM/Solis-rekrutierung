@@ -218,7 +218,11 @@ async function main() {
     const maxPages = +process.env.MAX_PAGES || pages;
     console.log('Vollsuche · Clans gesamt:', first.meta.total, 'Seiten:', pages, 'scanne:', Math.min(pages, maxPages));
     const lists = await pool(Array.from({ length: Math.min(pages, maxPages) }, (_, i) => i + 1), 4, async p => p === 1 ? first.data : (await api('clans/list/', { limit: 100, page_no: p, fields: 'clan_id,members_count' })).data);
-    if(lists.some((rows,i)=>!Array.isArray(rows)||!rows.every(c=>id(c?.clan_id)&&whole(c.members_count))||(i<pages-1?rows.length<98:Math.abs(rows.length-(first.meta.total-100*i))>5)))block(['Clanliste: unvollständige oder ungültige Seiten']);
+    // Einzelne fehlende Seiten (z. B. Clans lösen sich während der Suche auf) tolerieren, nur echte Ausfälle blockieren
+    const badPages=lists.filter((rows,i)=>!Array.isArray(rows)||!rows.every(c=>id(c?.clan_id)&&whole(c.members_count))||(i<pages-1?rows.length<98:Math.abs(rows.length-(first.meta.total-100*i))>5)).length;
+    if(badPages>Math.max(3,Math.floor(lists.length*.01)))block(['Clanliste: '+badPages+' unvollständige oder ungültige Seiten']);
+    else if(badPages)audit.warnings.push('Clanliste: '+badPages+' unvollständige Seiten (toleriert)');
+    for(let i=0;i<lists.length;i++)if(!Array.isArray(lists[i]))lists[i]=[];else lists[i]=lists[i].filter(c=>id(c?.clan_id)&&whole(c.members_count));
     const all=lists.flat();if(new Set(all.map(c=>String(c.clan_id))).size<all.length*.995)block(['Clanliste: auffällige Duplikate zwischen Seiten']);
     clanIds = [...new Set(all.filter(c=>c.members_count>0&&c.clan_id!==C.ownClan).map(c=>c.clan_id))];
   } else {
