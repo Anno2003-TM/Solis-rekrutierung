@@ -630,17 +630,19 @@ function requestClanInvite(p,text){
   return new Promise(resolve=>{
     const requestId=crypto.randomUUID();
     const done=r=>{clearTimeout(timer);invitePendingReplies.delete(requestId);resolve(r&&['sent','blocked','unknown'].includes(r.state)?r:{state:'unknown',message:'Versandstatus unbekannt. Bitte im WG-Portal prüfen.'})};
-    const timer=setTimeout(()=>done({state:'unknown',message:'Keine Rückmeldung vom WG-Portal. Bitte dort prüfen; nicht erneut senden.'}),45000);
+    const timer=setTimeout(()=>done({state:'unknown',message:'Keine Rückmeldung vom WG-Portal. Bitte dort prüfen; nicht erneut senden.'}),65000);
     invitePendingReplies.set(requestId,done);
     window.postMessage({channel:inviteChannel,type:'send',requestId,account:String(p.id),name:p.name,text},location.origin);
   });
 }
 async function recordClanInvite(p,actor){
   const id=String(p.id);let c=cands.find(x=>String(x.id)===id);
+  if(!sameNick(me(),actor))throw new Error('Einladung bestätigt, Rekrutierungsprofil wurde geändert. Bitte Liste prüfen.');
+  if(SHARED){await syncList();c=cands.find(x=>String(x.id)===id);}
   if(recruitment.ownsReservation(c,actor))await finishDraftReservation(id,false);
   if(SHARED)await syncList();
   c=cands.find(x=>String(x.id)===id);
-  if(!c||!sameNick(c.contacted_by,actor))throw new Error('Einladung bestätigt, aber Rekrutierer konnte nicht gespeichert werden. Bitte Liste prüfen.');
+  if(!c||!sameNick(c.contacted_by,actor)||c.status==='Neu')throw new Error('Einladung bestätigt, aber „Angeschrieben“ konnte nicht gespeichert werden. Bitte Liste prüfen.');
   if(!String(c.note||'').includes(inviteMarker)){
     const msg=inviteMarker+' ('+new Date().toLocaleString('de-DE')+' · '+actor+')';
     const note=String(c.note||'')+(c.note?'\n':'')+msg;
@@ -725,7 +727,7 @@ async function openReservedDraft(p,text,kind="chat"){
       const response=await requestClanInvite(p,text);
       if(response.state==='blocked'){rememberInvite(id,null);draftNotice(response.message,true);return;}
       if(response.state==='sent'){
-        rememberInvite(id,'sent');await recordClanInvite(p,actor);draftNotice(p.name+' wurde eingeladen. Rekrutierer und Versand gespeichert.');
+        rememberInvite(id,'sent');await recordClanInvite(p,actor);draftNotice(p.name+' wurde eingeladen und automatisch als angeschrieben gespeichert.');
       }else{rememberInvite(id,'unknown');draftNotice(response.message,true);}
       return;
     }
