@@ -120,7 +120,7 @@ function readCheckpoint(){
   try{
     if(!existsSync(STATE))return null;
     const state=JSON.parse(readFileSync(STATE,'utf8'));
-    if(state.version===TOMATO_STATE_VERSION&&state.scope===STATS_SCOPE&&(state.status==='pending'||state.status==='complete'&&state.completed_at&&(!existsSync(new URL('../scout.json',import.meta.url))||JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8')).generated_at!==state.completed_at))&&Array.isArray(state.players)&&Array.isArray(state.tankIds)&&state.tankIds.length&&state.info&&state.info.discovery_quality?.version===QUALITY_VERSION&&loadStage(state)&&Date.now()-Date.parse(state.created_at)<48*3600000)return state;
+    if(state.version===TOMATO_STATE_VERSION&&state.scope===STATS_SCOPE&&(state.status==='pending'||state.status==='rejected'||state.status==='complete'&&state.completed_at&&(!existsSync(new URL('../scout.json',import.meta.url))||JSON.parse(readFileSync(new URL('../scout.json',import.meta.url),'utf8')).generated_at!==state.completed_at))&&Array.isArray(state.players)&&Array.isArray(state.tankIds)&&state.tankIds.length&&state.info&&state.info.discovery_quality?.version===QUALITY_VERSION&&loadStage(state)&&Date.now()-Date.parse(state.created_at)<48*3600000)return state;
   }catch(e){console.warn('Tomato-Zwischenstand konnte nicht geladen werden:',e.message)}
   return null;
 }
@@ -370,7 +370,7 @@ async function main() {
     if (poachP && (b < C.poachT10Battles || d / b < C.poachT10Dpg)) return null;
     top.sort((x, y) => y.b - x.b);
     const s = a.statistics.all, cl = clans[memberOf[a.account_id]], lv = !cl && leavers[a.account_id];
-    const player={ id: a.account_id, name: a.nickname, lang: '', battles: s.battles, wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
+    const player={ id: a.account_id, name: a.nickname, lang: '', battles: Math.max(s.battles, b), wr: +(s.wins / s.battles * 100).toFixed(2), dpg: Math.round(s.damage_dealt / s.battles),
       stats_scope: STATS_SCOPE, recent_scope: STATS_SCOPE, tomato:{status:'pending',tries:0,nextAt:0}, t10b: b, t10dpg: Math.round(d / b), mb: b, mdpg: Math.round(d / b), mwr: +(w / b * 100).toFixed(2),
       wn8: wnAll, t10wn8: wnT10, own_recent:own, b30, b30src, recent_at: hasRecent ? observedAt : null, rsrc: hasRecent ? src : null, rdpg: hasRecent ? Math.round(rd / rb) : null, rb: hasRecent ? rb : 0, rwr: hasRecent ? +(rw / rb * 100).toFixed(2) : null, rdays, top: top.slice(0, 4), last: a.last_battle_time,
       clan: cl ? { tag: cl.tag, name: cl.name, clan_id: cl.clan_id } : null,
@@ -393,6 +393,9 @@ async function main() {
 }
 
 async function completeTomato(state){
+  // Gesamtgefechte stammen aus einem früheren Schritt; T10-Gefechte können inzwischen höher sein -> angleichen
+  for(const p of state.players)if(Number.isSafeInteger(p?.mb)&&Number.isSafeInteger(p?.battles)&&p.mb>p.battles)p.battles=p.mb;
+  if(state.status==='rejected'){console.log('Zurückgehaltener Stand wird mit den aktuellen Prüfregeln neu bewertet.');state.status='pending';}
   phase('Tomato.gg-Recent');
   const counts=await collectTomato(state,{key:process.env.TOMATO_API_KEY||'',deadline:DEADLINE,minBattles:state.info.criteria?.recentMinBattles??C.recentMinBattles,save:checkpoint,progress:(done,total)=>prog(done,total)});
   const coverage={updated_at:new Date().toISOString(),started_at:state.created_at,status:counts.pending?state.reason:'complete',...counts,wg_missing:state.info.wg_missing||0};
