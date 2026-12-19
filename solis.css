@@ -409,3 +409,8 @@ main{padding-left:20px;padding-right:20px}
 .clan-invite { color:var(--gold-text); border-color:color-mix(in srgb,var(--sun) 60%,var(--line)); background:var(--gold-soft); white-space:nowrap; }
 .clan-invite:hover:not(:disabled) { color:var(--ink); border-color:var(--sun); }
 #stable .scout-actions .clan-invite { white-space:normal; }
+/* Extension download: same bronze treatment as the mod, with a clear update state. */
+.header-actions .invite-download[data-update="true"] { background:var(--gold-soft); border-color:var(--sun-strong); color:var(--gold-text); }
+@media (max-width: 1600px) { .header-inner { flex-wrap:wrap; gap:12px; padding-top:10px; } .header-actions { margin-left:auto; padding-bottom:0; } nav { order:3; flex-basis:100%; min-height:48px; overflow-x:auto; scrollbar-width:thin; } }
+@media (max-width: 720px) { .header-actions .invite-download::after { content:'Erw. ↓'; } .header-actions .invite-download[data-update="true"]::after { content:'Update ↓'; } }
+@media (max-width: 540px) { .header-actions { flex-wrap:wrap; margin-left:0; flex-basis:100%; gap:5px; } .header-actions a,.header-actions button { min-width:0; } }
