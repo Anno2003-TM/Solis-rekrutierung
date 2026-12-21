@@ -1,0 +1,116 @@
+name: Battle Coach - Tomato Replay Schema
+
+# Nur eigene, freigegebene Gefechte aus dem Secret BATTLE_COACH_OWN_REPLAY_PAIRS.
+# Ausgabe: JSON-Pfade, Typen und Haeufigkeiten. Keine Werte, keine IDs, keine Rohdaten.
+on:
+  workflow_dispatch:
+    inputs:
+      own_replays:
+        description: 'Nur eigene, vom Accountinhaber freigegebene Replay-IDs aus geschuetztem Secret'
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  schema:
+    if: ${{ inputs.own_replays }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Feldpfade und Typen aggregieren (keine Werte im Log)
+        shell: bash
+        env:
+          TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
+          OWN_BATTLE_PAIRS: ${{ secrets.BATTLE_COACH_OWN_REPLAY_PAIRS }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.error, urllib.request
+          from collections import Counter, defaultdict
+
+          MAX_BYTES = 16 * 1024 * 1024
+          MAX_PATHS = 600
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def pairs_from(value):
+              pairs = [p.strip() for p in value.split(',')]
+              if not 1 <= len(pairs) <= 5 or any(not re.fullmatch(r'[1-9][0-9]{0,15}:[1-9][0-9]{0,19}', p) for p in pairs):
+                  raise ValueError('invalid_pairs')
+              if len(set(pairs)) != len(pairs) or len({p.split(':')[0] for p in pairs}) != 1:
+                  raise ValueError('duplicate_or_mixed')
+              return [tuple(p.split(':')) for p in pairs]
+
+          def key_name(key):
+              # IDs und lange/fremde Schluessel nie ausgeben.
+              if re.fullmatch(r'-?[0-9]+', key): return '{num}'
+              if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,40}', key): return '{key}'
+              return key
+
+          def kind(v):
+              if isinstance(v, bool): return 'bool'
+              if isinstance(v, int): return 'int'
+              if isinstance(v, float): return 'float'
+              if isinstance(v, str): return 'str'
+              if v is None: return 'null'
+              return 'array' if isinstance(v, list) else 'object'
+
+          def walk(data):
+              types = defaultdict(Counter); lengths = defaultdict(list)
+              stack = [('$', data)]
+              while stack:
+                  path, v = stack.pop()
+                  types[path][kind(v)] += 1
+                  if isinstance(v, dict):
+                      for k, x in v.items(): stack.append((path + '.' + key_name(str(k)), x))
+                  elif isinstance(v, list):
+                      lengths[path].append(len(v))
+                      for x in v: stack.append((path + '[]', x))
+              return types, lengths
+
+          def main():
+              key = os.environ.get('TOMATO_API_KEY', '')
+              if not key.strip():
+                  print('Missing protected TOMATO_API_KEY; no requests sent.'); return 1
+              try:
+                  pairs = pairs_from(os.environ.get('OWN_BATTLE_PAIRS', ''))
+              except ValueError:
+                  print('Invalid authorized battle pairs; no requests sent.'); return 1
+              opener = urllib.request.build_opener(NoRedirect())
+              status = Counter(); present = Counter(); types = defaultdict(Counter); lens = defaultdict(list)
+              for i, (player, arena) in enumerate(pairs):
+                  if i: time.sleep(5)
+                  req = urllib.request.Request(f'https://api.tomato.gg/api/player/battle-replay/{player}/{arena}',
+                                               headers={'x-api-key': key, 'Accept': 'application/json'})
+                  try:
+                      with opener.open(req, timeout=20) as r:
+                          raw = r.read(MAX_BYTES + 1)
+                      if len(raw) > MAX_BYTES: status['oversize'] += 1; continue
+                      payload = json.loads(raw)
+                      data = payload.get('data') if isinstance(payload, dict) else None
+                      if not isinstance(data, (dict, list)) or not data:
+                          status['no_confirmed_replay'] += 1; continue
+                      t, l = walk(data)
+                      for p, c in t.items(): types[p].update(c); present[p] += 1
+                      for p, x in l.items(): lens[p].extend(x)
+                      status['replay_data'] += 1
+                  except urllib.error.HTTPError as e:
+                      status[f'http_{e.code}'] += 1
+                      if e.code != 404: break
+                  except (ValueError, UnicodeError, RecursionError):
+                      status['invalid_response'] += 1; break
+                  except (OSError, urllib.error.URLError):
+                      status['connection_error'] += 1; break
+              paths = sorted(types)
+              out = {p: {'replays': present[p], 'types': dict(types[p]),
+                         **({'array_len_min': min(lens[p]), 'array_len_max': max(lens[p])} if lens[p] else {})}
+                     for p in paths[:MAX_PATHS]}
+              print(json.dumps({'outcomes': dict(status), 'path_count': len(paths), 'truncated': len(paths) > MAX_PATHS,
+                                'schema': out, 'note': 'Paths and types only; no values, IDs or raw payloads.'}, sort_keys=True))
+              return 0 if status['replay_data'] else 1
+
+          raise SystemExit(main())
+          PY
