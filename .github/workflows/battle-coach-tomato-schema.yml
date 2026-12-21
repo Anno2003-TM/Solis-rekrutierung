@@ -71,6 +71,63 @@ jobs:
                       for x in v: stack.append((path + '[]', x))
               return types, lengths
 
+          # Feste Begriffe (keine Namen, keine IDs) nur fuer diese Pfade zaehlen.
+          ENUM_PATHS = {'$.events[].type', '$.events[].player1.team', '$.events[].player2.team',
+                        '$.enemyTeam[].statuses[].status', '$.friendlyTeam[].statuses[].status',
+                        '$.events[].player1.player.statuses[].status', '$.enemyTeam[].vehicle_class',
+                        '$.friendlyTeam[].vehicle_class'}
+          CODE_PATHS = ('events', 'feedback', 'shots', 'vision', 'observing')
+
+          def enum_value(v):
+              if isinstance(v, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_ -]{0,40}', v): return v
+              return '{other}'
+
+          def player_names(data):
+              names, stack = set(), [data]
+              while stack:
+                  v = stack.pop()
+                  if isinstance(v, dict):
+                      if isinstance(v.get('name'), str): names.add(v['name'].lower())
+                      stack.extend(v.values())
+                  elif isinstance(v, list): stack.extend(v)
+              return names
+
+          def enums(data, acc):
+              names = player_names(data)
+              stack = [('$', data)]
+              while stack:
+                  path, v = stack.pop()
+                  if path in ENUM_PATHS:
+                      acc[path]['{other}' if isinstance(v, str) and v.lower() in names else enum_value(v)] += 1
+                  if isinstance(v, dict):
+                      for k, x in v.items(): stack.append((path + '.' + key_name(str(k)), x))
+                  elif isinstance(v, list):
+                      for x in v: stack.append((path + '[]', x))
+
+          def codes(data, acc):
+              # Erste Stelle der Eintraege in replay.events/feedback/shots/vision/observing:
+              # nur kleine Ganzzahlen (moegliche Ereigniscodes) zaehlen, sonst nur den Typ.
+              # Zweite Stelle von vision/observing: nur Kategorie (eigenes/Gegner-/Team-Fahrzeug).
+              r = data.get('replay') if isinstance(data, dict) else None
+              if not isinstance(r, dict): return
+              common = r.get('common') if isinstance(r.get('common'), dict) else {}
+              vehicles = r.get('vehicles') if isinstance(r.get('vehicles'), dict) else {}
+              own_team = common.get('team_id')
+              sid = {}
+              for key, row in vehicles.items():
+                  if isinstance(row, dict):
+                      for ident in (key, row.get('session_id')):
+                          sid[str(ident)] = 'own' if row.get('session_id') == common.get('session_id') else 'team' if row.get('team') == own_team else 'enemy'
+              for name in CODE_PATHS:
+                  for e in r.get(name) or []:
+                      if not isinstance(e, list) or not e: continue
+                      for pos in range(min(len(e), 6)):
+                          x = e[pos]
+                          tag = (f'int:{x}' if isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 64 else kind(x))
+                          if name in ('vision', 'observing') and pos == 1:
+                              tag = 'vehicle:' + sid.get(str(x), 'unknown')
+                          acc[f'replay.{name}[][{pos}]'][tag] += 1
+
           def main():
               key = os.environ.get('TOMATO_API_KEY', '')
               if not key.strip():
@@ -81,6 +138,7 @@ jobs:
                   print('Invalid authorized battle pairs; no requests sent.'); return 1
               opener = urllib.request.build_opener(NoRedirect())
               status = Counter(); present = Counter(); types = defaultdict(Counter); lens = defaultdict(list)
+              enum_acc = defaultdict(Counter); code_acc = defaultdict(Counter)
               for i, (player, arena) in enumerate(pairs):
                   if i: time.sleep(5)
                   req = urllib.request.Request(f'https://api.tomato.gg/api/player/battle-replay/{player}/{arena}',
@@ -96,6 +154,7 @@ jobs:
                       t, l = walk(data)
                       for p, c in t.items(): types[p].update(c); present[p] += 1
                       for p, x in l.items(): lens[p].extend(x)
+                      enums(data, enum_acc); codes(data, code_acc)
                       status['replay_data'] += 1
                   except urllib.error.HTTPError as e:
                       status[f'http_{e.code}'] += 1
@@ -109,7 +168,10 @@ jobs:
                          **({'array_len_min': min(lens[p]), 'array_len_max': max(lens[p])} if lens[p] else {})}
                      for p in paths[:MAX_PATHS]}
               print(json.dumps({'outcomes': dict(status), 'path_count': len(paths), 'truncated': len(paths) > MAX_PATHS,
-                                'schema': out, 'note': 'Paths and types only; no values, IDs or raw payloads.'}, sort_keys=True))
+                                'schema': out,
+                                'enum_values': {p: dict(c.most_common(40)) for p, c in enum_acc.items()},
+                                'replay_array_positions': {p: dict(c.most_common(40)) for p, c in code_acc.items()},
+                                'note': 'Paths, types and fixed vocabulary only; no names, IDs, numbers or raw payloads.'}, sort_keys=True))
               return 0 if status['replay_data'] else 1
 
           raise SystemExit(main())
