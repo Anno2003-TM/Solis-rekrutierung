@@ -5,10 +5,15 @@ on:
     inputs:
       battle_pairs:
         description: '1 bis 5 nachweislich oeffentliche playerId:arenaId-Paare, kommagetrennt'
-        required: true
+        required: false
         type: string
       public_verified:
         description: 'Alle angegebenen Gefechte sind oeffentlich sichtbar und fuer diesen Test freigegeben'
+        required: true
+        type: boolean
+        default: false
+      own_replays:
+        description: 'Nur eigene, vom Accountinhaber freigegebene Replay-IDs aus geschuetztem Secret testen'
         required: true
         type: boolean
         default: false
@@ -17,7 +22,7 @@ permissions: {}
 
 jobs:
   probe:
-    if: ${{ inputs.public_verified }}
+    if: ${{ inputs.public_verified != inputs.own_replays }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,6 +31,8 @@ jobs:
         env:
           TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
           BATTLE_PAIRS: ${{ inputs.battle_pairs }}
+          OWN_BATTLE_PAIRS: ${{ secrets.BATTLE_COACH_OWN_REPLAY_PAIRS }}
+          OWN_REPLAYS: ${{ inputs.own_replays }}
         run: |
           python3 - <<'PY'
           import json
@@ -91,9 +98,12 @@ jobs:
                   print('Missing protected TOMATO_API_KEY; no requests sent.')
                   return 1
               try:
-                  pairs = pairs_from(os.environ.get('BATTLE_PAIRS', ''))
+                  own_mode = os.environ.get('OWN_REPLAYS', '').lower() == 'true'
+                  pairs = pairs_from(os.environ.get('OWN_BATTLE_PAIRS' if own_mode else 'BATTLE_PAIRS', ''))
+                  if own_mode and len({player for player, _ in pairs}) != 1:
+                      raise ValueError('mixed_accounts')
               except ValueError:
-                  print('Invalid or duplicate public battle pairs; no requests sent.')
+                  print('Invalid, missing or duplicate authorized battle pairs; no requests sent.')
                   return 1
               opener = urllib.request.build_opener(NoRedirect())
               status = Counter()
