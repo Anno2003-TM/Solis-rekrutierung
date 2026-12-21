@@ -1,0 +1,148 @@
+name: Battle Coach - Tomato Replay Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      battle_pairs:
+        description: '1 bis 5 nachweislich oeffentliche playerId:arenaId-Paare, kommagetrennt'
+        required: true
+        type: string
+      public_verified:
+        description: 'Alle angegebenen Gefechte sind oeffentlich sichtbar und fuer diesen Test freigegeben'
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  probe:
+    if: ${{ inputs.public_verified }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Replay-Datenstruktur pruefen (keine Rohdaten im Log)
+        shell: bash
+        env:
+          TOMATO_API_KEY: ${{ secrets.TOMATO_API_KEY }}
+          BATTLE_PAIRS: ${{ inputs.battle_pairs }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+          from collections import Counter
+
+          MAX_BYTES = 16 * 1024 * 1024
+          CATEGORIES = {
+              'position': {'position', 'positions', 'coordinates', 'trajectory', 'path', 'movement', 'location'},
+              'time': {'time', 'timestamp', 'tick', 'duration', 'battletime', 'elapsed', 'timeline'},
+              'shot': {'shot', 'shots', 'shotsfired', 'fire', 'fired', 'projectile', 'shell', 'shells', 'ammo', 'ammunition'},
+              'damage': {'damage', 'damages', 'damagedealt', 'damagereceived', 'damageevents', 'hit', 'hits', 'penetration', 'penetrations'},
+              'spotting': {'spot', 'spots', 'spotting', 'spotted', 'spottingassist', 'spottingdamage', 'assist', 'assistance', 'trackingassist'},
+              'health': {'hp', 'health', 'hitpoints', 'maxhp', 'death', 'destroyed'},
+              'loadout': {'equipment', 'loadout', 'crew', 'consumables', 'fieldmods', 'directives'},
+              'event': {'event', 'events', 'eventtype', 'eventlog', 'timeline', 'frames', 'packets'},
+              'map': {'map', 'mapid', 'mapname', 'arena', 'arenatypeid'},
+          }
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def pairs_from(value):
+              pairs = [part.strip() for part in value.split(',')]
+              if not 1 <= len(pairs) <= 5 or any(not re.fullmatch(r'[1-9][0-9]{0,15}:[1-9][0-9]{0,19}', part) for part in pairs):
+                  raise ValueError('invalid_pairs')
+              if len(set(pairs)) != len(pairs):
+                  raise ValueError('duplicate_pairs')
+              return [tuple(part.split(':')) for part in pairs]
+
+          def inspect_shape(data):
+              found = set()
+              kinds = Counter()
+              arrays = []
+              stack = [data]
+              while stack:
+                  obj = stack.pop()
+                  if isinstance(obj, dict):
+                      kinds['objects'] += 1
+                      for key, value in obj.items():
+                          normalized = re.sub(r'[^a-z0-9]', '', key.lower())
+                          if value is not None and value != [] and value != {}:
+                              for category, names in CATEGORIES.items():
+                                  if normalized in names:
+                                      found.add(category)
+                          stack.append(value)
+                  elif isinstance(obj, list):
+                      kinds['arrays'] += 1
+                      arrays.append(len(obj))
+                      stack.extend(obj)
+                  else:
+                      kinds['scalar_values'] += 1
+              return found, kinds, max(arrays, default=0)
+
+          def main():
+              key = os.environ.get('TOMATO_API_KEY', '')
+              if not key.strip():
+                  print('Missing protected TOMATO_API_KEY; no requests sent.')
+                  return 1
+              try:
+                  pairs = pairs_from(os.environ.get('BATTLE_PAIRS', ''))
+              except ValueError:
+                  print('Invalid or duplicate public battle pairs; no requests sent.')
+                  return 1
+              opener = urllib.request.build_opener(NoRedirect())
+              status = Counter()
+              category_counts = Counter()
+              shape = Counter()
+              largest_array = 0
+              for index, (player, arena) in enumerate(pairs):
+                  if index:
+                      time.sleep(5)
+                  request = urllib.request.Request(
+                      f'https://api.tomato.gg/api/player/battle-replay/{player}/{arena}',
+                      headers={'x-api-key': key, 'Accept': 'application/json'},
+                  )
+                  try:
+                      with opener.open(request, timeout=20) as response:
+                          raw = response.read(MAX_BYTES + 1)
+                      if len(raw) > MAX_BYTES:
+                          status['oversize'] += 1
+                          continue
+                      payload = json.loads(raw)
+                      data = payload.get('data') if isinstance(payload, dict) else None
+                      if not isinstance(payload, dict) or not isinstance(payload.get('meta'), dict) or payload['meta'].get('status') != 'good' or not isinstance(data, (dict, list)) or not data:
+                          status['no_confirmed_replay'] += 1
+                          continue
+                      found, counts, maximum = inspect_shape(data)
+                      category_counts.update(found)
+                      shape.update(counts)
+                      largest_array = max(largest_array, maximum)
+                      status['replay_data'] += 1
+                  except urllib.error.HTTPError as error:
+                      status[f'http_{error.code}'] += 1
+                      if error.code != 404:
+                          break
+                  except (ValueError, UnicodeError, RecursionError):
+                      status['invalid_response'] += 1
+                      break
+                  except (OSError, urllib.error.URLError):
+                      status['connection_error'] += 1
+                      break
+              print(json.dumps({
+                  'requested_limit': len(pairs),
+                  'outcomes': dict(status),
+                  'replays_with_candidate_field_names': dict(category_counts),
+                  'structure_totals': dict(shape),
+                  'largest_array': largest_array,
+                  'note': 'Field-name matches only, not verified event semantics or completeness.',
+              }, sort_keys=True))
+              return 0 if status['replay_data'] and not any(k.startswith('http_') and k != 'http_404' or k in {'connection_error', 'invalid_response'} for k in status) else 1
+
+          if __name__ == '__main__':
+              raise SystemExit(main())
+          PY
