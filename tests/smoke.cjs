@@ -21,6 +21,12 @@ const BASE=process.env.SMOKE_URL||'http://localhost:8765/index.html';
   rows[1].stats={...stats,mdpg:3200,rdpg:2000,rb:120,rdays:30};
   rows[2].stats={...stats,mdpg:3200,why:'aktiver Clan',clan:active,clanAct:{id:1,count:50,active:45,pct:90}};
   const writes=[];
+  // Vorschläge: frisch clanlos = Austritt vor höchstens 7 Tagen und noch aktiv.
+  const today=Math.floor(now/864e5),cand=(id,name,rdpg,left,lastDays=1,extra={})=>({...stats,id,name,rdpg,mdpg:rdpg,rb:120,rdays:30,b30:300,battles:9000,last:Math.floor(now/1000)-lastDays*86400,clan:null,clanAct:null,prev:{clan_id:9,tag:'ALT',name:'Alt'},left_day:left==null?null:today-left,why:'clanlos',top:[],...extra});
+  const scoutFile={stats_scope:'all-tier10-v1',tier10_count:125,generated_at:new Date(now).toISOString(),criteria:{minMetaDpg:2000,poachT10Dpg:2000},candidates:[
+    cand(530000001,'Fresh_Low',2600,2),cand(530000002,'Old_High',4000,30),cand(530000003,'Fresh_High',3000,7),cand(530000004,'Edge_Old',3500,8),cand(530000005,'Fresh_Idle',3400,1,7.5),cand(530000006,'No_Date',3300,null),
+    cand(530000007,'Has_Clan',4500,1,1,{clan:active,clanAct:{id:1,count:50,active:5,pct:10},why:'Clan inaktiv'})]};
+  await page.route(/\/scout\.json/,route=>route.fulfill({json:scoutFile}));
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/,route=>{
     const u=route.request().url();
     if(!u.includes('.supabase.co/'))return route.abort();
@@ -46,6 +52,15 @@ const BASE=process.env.SMOKE_URL||'http://localhost:8765/index.html';
     if(!visible)errors.push('Reiter '+t+': kein Bereich sichtbar');
     console.log('Reiter '+t+' → '+visible);
   }
+  await page.click('nav [data-t="scout"]');await page.waitForTimeout(400);
+  const order=()=>page.$$eval('#stable tbody .player-name',e=>e.map(x=>x.textContent).join());
+  const expectOrder=async(label,want)=>{const got=await order();if(got!==want)errors.push(label+': '+got+' statt '+want)};
+  await expectOrder('Frisch clanlose zuerst','Fresh_High,Fresh_Low,Has_Clan,Old_High,Edge_Old,Fresh_Idle,No_Date');
+  const badges=await page.$$eval('#stable .fresh-badge',e=>e.length);
+  if(badges!==2)errors.push('Frisch-clanlos-Markierung: '+badges+' statt 2');
+  await page.uncheck('#sfresh');
+  await expectOrder('Ohne „Frisch clanlose zuerst“','Has_Clan,Old_High,Edge_Old,Fresh_Idle,No_Date,Fresh_High,Fresh_Low');
+  await page.check('#sfresh');
   await page.click('nav [data-t="list"]');await page.waitForTimeout(400);
   const listed=await page.$$eval('#ctable tbody tr',r=>r.length);
   if(listed!==4)errors.push('Kandidatenliste zeigt '+listed+' statt 4 Testkandidaten');

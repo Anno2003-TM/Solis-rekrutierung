@@ -329,6 +329,15 @@ const me=()=>$('me').value.trim();
 let workflowReady=!SHARED, listLoaded=!SHARED, historyFilter=null;
 const sameNick=(a,b)=>!!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase();
 // Wiedervorlage: abgelehnte Spieler nach REVISIT_DAYS wieder vorschlagen
+// Frisch clanlos: Austritt vor höchstens FRESH_DAYS Tagen und seitdem bzw. zuletzt noch aktiv.
+// left_day (UTC-Tag) liefert der Scout aus Clanverlauf und täglichem Mitgliedervergleich, auf etwa einen Tag genau.
+const FRESH_DAYS=7;
+const leftDate=p=>!p.clan&&Number.isInteger(p.left_day)?new Date(p.left_day*864e5).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',timeZone:'UTC'}):null;
+const isFreshClanless=(p,now=Date.now())=>{
+  if(p.clan||!Number.isInteger(p.left_day))return false;
+  const age=Math.floor(now/864e5)-p.left_day;
+  return age>=0&&age<=FRESH_DAYS&&Number(p.last)>0&&now/1000-p.last<=FRESH_DAYS*86400;
+};
 const REVISIT_DAYS=60,REVISIT_STATUS=['Kein Interesse','Abgelehnt'];
 const isRevisit=c=>!!c&&REVISIT_STATUS.includes(c.status)&&(Date.now()-(Date.parse(c.updated_at)||Date.parse(c.contacted_at)||Number(c.added)||Date.now()))/864e5>=REVISIT_DAYS;
 // Nachfassen: wer seit FOLLOWUP_DAYS auf „Angeschrieben“ steht, wird markiert.
@@ -1136,7 +1145,12 @@ function renderScout(){
   const newMatching=matching.filter(p=>newById.has(String(p.id)));
   $('snew-label').textContent='Neu seit letztem Lauf'+(comparisonAvailable?' ('+fmt(newMatching.length)+')':'');
   newToggle.title=comparisonAvailable?'Neue Scout-Treffer und Spieler, die erstmals seit dem vorherigen Lauf dieselben Clan-Anforderungen erfüllen.':'Der Vergleich wird ab dem nächsten vollständigen Scout-Lauf verfügbar.';
-  const ps=sortRows(newToggle.checked?newMatching:matching,sortS);
+  const sorted=sortRows(newToggle.checked?newMatching:matching,sortS);
+  const freshIds=new Set(poach?[]:sorted.filter(p=>isFreshClanless(p,checkAt)).map(p=>String(p.id))),isFresh=p=>freshIds.has(String(p.id));
+  $('sfresh-wrap').hidden=poach;
+  $('sfresh-label').textContent='Frisch clanlose zuerst ('+fmt(freshIds.size)+')';
+  // Innerhalb beider Gruppen gilt weiter die gewählte Sortierung.
+  const ps=$('sfresh').checked?[...sorted.filter(isFresh),...sorted.filter(p=>!isFresh(p))]:sorted;
   markSort('stable',sortS);
   {const nN=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'scout',sc,checkAt)).length,nP=scout.candidates.filter(p=>listedVisible(p)&&recruitment.eligible(p,'poach',sc,checkAt)).length;
    $('scnt').textContent=nN?fmt(nN):'';$('pcnt').textContent=nP?fmt(nP):'';}
@@ -1155,16 +1169,17 @@ function renderScout(){
   bounds.hidden=!pendingBounds&&!lowDpg;
   if(lowDpg)bounds.textContent='Die aktuelle Scout-Datei enthält erst Spieler ab '+fmt(dataDpg)+' DPG. Spieler ab '+fmt(sc.dpg)+' DPG kommen mit dem nächsten nächtlichen Scout-Lauf dazu.';
   else if(pendingBounds)bounds.textContent='Gelockerte Clan-Vorgaben: Die aktuelle Scout-Datei enthält noch nicht den gesamten erweiterten Suchbereich. Der nächste vollständige Lauf ergänzt ihn automatisch.';
-  $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
-   <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
+  $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr${isFresh(p)?' class="fresh-clanless"':''}>
+   <td class="player-cell">${detailButton(p,"scout")}${isFresh(p)?' <span class="fresh-badge" title="Hat vor höchstens '+FRESH_DAYS+' Tagen den Clan verlassen und spielt noch aktiv. Datum auf etwa einen Tag genau.">Frisch clanlos</span> ':''}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))&&!(isFresh(p)&&newById.get(String(p.id)).label==='Jetzt clanlos')?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
-   <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
+   <td>${p.clan?`<b>[${esc(p.clan.tag)}]</b>${p.role?' · <b>'+roleTxt(p.role)+'</b>':''}${clanNameLine(p.clan)}<div class="small note">${esc(p.why)} · ${fmt(p.clanAct?.active)}/${fmt(p.clanAct?.count)} aktiv</div>`:`<span class="ok">clanlos</span>${leftDate(p)?' seit ca. '+leftDate(p):''}${p.prev?.tag?`<div class="small note">vorher [${esc(p.prev.tag)}]${p.role?' als '+roleTxt(p.role):''}</div>${clanNameLine(p.prev)}`:''}`}</td>
    <td class="scout-action-cell"><div class="candidate-actions scout-actions">${draftBtn(p,"scout")}${inviteBtn(p,"scout")}${ownReserved.has(String(p.id))?reservedActions(p):known.has(String(p.id))?'':`<button class="btn alt scout-contact" data-sadd="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-sadd="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}<button class="btn alt scout-dismiss" data-sout="${p.id}" title="Aus den Vorschlägen entfernen (für alle)">Entfernen</button></div></td></tr>`).join('');
   drawColumnPicker('stable',scoutMode==='poach'?'poach':'scout');applyColumns('stable',scoutMode==='poach'?'poach':'scout');
   $('stable').querySelectorAll('[data-sadd]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sadd);b.disabled=true;
     if(p.clanAct&&!clanCache.has(p.clanAct.id))clanCache.set(p.clanAct.id,{...p.clanAct,members:[]});await addCand(p,b.dataset.addStatus);renderScout()});
   $('stable').querySelectorAll('[data-sout]').forEach(b=>b.onclick=async()=>{const p=scout.candidates.find(x=>x.id==b.dataset.sout);b.disabled=true;try{await dismissScout(p)}catch(e){candidateMsg(e.message,true)}finally{renderScout()}});
 }
+$('sfresh').checked=load('scout-fresh-first',true)!==false;$('sfresh').onchange=()=>{save('scout-fresh-first',$('sfresh').checked);renderScout()};
 $('snew').onchange=renderScout;$('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
 function fillRecentSample(){$('sminrb').value=viewRecentMin;$('sminrb').title='Persönlicher, zusätzlicher Mindestwert. Clan-Vorgabe: '+crit.rbmin+' Recent-Gefechte. 0 = nur Clan-Vorgabe.'}
 function fillViewDpg(){const el=$('sdpg');if(!el)return;el.value=viewDpg||'';el.placeholder=fmt(crit.dpg);el.title='Eigene T10-DPG-Grenze nur für deine Ansicht, ab '+fmt(requirements.PERSONAL_MIN_DPG)+'. Leer = Clan-Vorgabe ('+fmt(crit.dpg)+').'}
