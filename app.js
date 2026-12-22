@@ -220,7 +220,8 @@ window.addEventListener('focus',()=>{if(rosterTabActive())refreshSolxRoster()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&rosterTabActive())refreshSolxRoster()});
 const clanCache=new Map();
 async function clanActivity(clanIds){
-  const need=clanIds.filter(id=>!clanCache.has(+id));
+  // Aus dem Scout übernommene Einträge haben keine Mitgliederliste und müssen nachgeladen werden.
+  const need=clanIds.filter(id=>{const c=clanCache.get(+id);return !c||c.count>0&&!c.members.length});
   for(let i=0;i<need.length;i+=10){
     const info=(await api('clans/info/',{clan_id:need.slice(i,i+10).join(','),fields:'clan_id,tag,name,members_count,members.account_id,is_clan_disbanded'})).data||{};
     for(const c of Object.values(info)){
@@ -349,6 +350,17 @@ async function sb(method,q,body,prefer,signal){
   }
   try{return JSON.parse(raw)}catch{throw new Error('Ungültige Datenbank-Antwort. Bitte erneut versuchen.')}
 }
+// Supabase liefert höchstens 1.000 Zeilen pro Abfrage: seitenweise laden, sonst fehlen ältere Kandidaten.
+const PAGE_ROWS=1000;
+async function sbAll(q){
+  const rows=[],seen=new Set();
+  for(let offset=0;;offset+=PAGE_ROWS){
+    const page=await sb('GET',q+'&limit='+PAGE_ROWS+'&offset='+offset);
+    if(!Array.isArray(page))return null;
+    for(const r of page)if(!seen.has(r.id)){seen.add(r.id);rows.push(r)}
+    if(page.length<PAGE_ROWS)return rows;
+  }
+}
 function listMsg(t){$('lst').textContent=t}
 function candidateMsg(t,error=false){
   listMsg(t);
@@ -366,7 +378,7 @@ async function syncList(){
   if(!$('ckey').value.trim()){listLoaded=false;workflowReady=false;listMsg('Bitte unter „Einstellungen“ das Clan-Passwort eintragen.');return}
   try{const base=CFG.sbUrl.replace(/\/$/,'');const k=await fetch(base+'/rest/v1/rpc/solx_key_ok',{method:'POST',headers:{apikey:CFG.sbKey,'Content-Type':'application/json','x-clan-key':$('ckey').value.trim()},body:'{}'}).then(r=>r.json()).catch(()=>null);
     if(k===false){listLoaded=false;workflowReady=false;listMsg('Clan-Passwort falsch, bitte unter „Einstellungen“ prüfen.');return}
-    const rows=await sb('GET','?select=*&order=added_at.desc');if(!Array.isArray(rows))throw new Error('Datenbank hat keine gültige Kandidatenliste zurückgegeben.');cands=rows.map(fromRow);listLoaded=true;
+    const rows=await sbAll('?select=*&order=added_at.desc,id.asc');if(!Array.isArray(rows))throw new Error('Datenbank hat keine gültige Kandidatenliste zurückgegeben.');cands=rows.map(fromRow);listLoaded=true;
     if(rows.length)workflowReady=Object.prototype.hasOwnProperty.call(rows[0],'reserved_by');
     else try{await sb('GET','?select=reserved_by&limit=1');workflowReady=true}catch{}
     persist();listMsg('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr')}
@@ -392,7 +404,7 @@ async function addCand(p,status='Neu'){
      // The deployed guard preserves prior contacts. A revisit must not silently erase ownership.
      if(old.contacted_by&&!sameNick(old.contacted_by,by)){candidateMsg('Wiedervorlage: Der bisherige Kontakt ist '+old.contacted_by+' zugeordnet. Dieser Rekrutierer kann ihn erneut öffnen.',true);return false}
      const assign=status==='Angeschrieben',now=new Date().toISOString(),prevStatus=old.status;
-     const patch={status,updated_by:by,contacted_by:old.contacted_by||(assign?by:null),contacted_at:old.contacted_at||(assign?now:null),note:((old.note||'')+(old.note?'\n':'')+'Wiedervorlage: vorher „'+prevStatus+'“').slice(0,2000)};
+     const patch={status,updated_by:by,contacted_by:old.contacted_by||(assign?by:null),contacted_at:assign?now:old.contacted_at,note:((old.note||'')+(old.note?'\n':'')+'Wiedervorlage: vorher „'+prevStatus+'“').slice(0,2000)};
      try{
        let saved={...old,...patch,updated_at:now,reserved_by:null,reserved_at:null};
        if(SHARED){if(!old.updated_at)throw new Error('Bitte Kandidatenliste neu laden.');
@@ -510,7 +522,7 @@ function renderList(){
   tb.querySelectorAll('[data-st]').forEach(s=>s.onchange=async()=>{const c=get(s.dataset.st);if(s.value==='Angeschrieben'&&!c.contacted_by){if(c.status==='Aussortiert'){s.value=c.status;listMsg('Bitte Kandidaten zuerst wieder auf Neu setzen.');return} await claim(c,true);renderList();return}const old=c.status;if(c.reserved_by&&!sameNick(c.reserved_by,me())){s.value=old;listMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.');return}c.status=s.value;if(!await saveCand(c,['status']))c.status=old;renderList()});
   tb.querySelectorAll('[data-me]').forEach(b=>b.onclick=async()=>{b.disabled=true;const c=get(b.dataset.me);await claim(c);renderList()});
   tb.querySelectorAll('[data-de]').forEach(x=>x.onchange=()=>{const c=get(x.dataset.de);c.de=x.checked;saveCand(c,['stats']);renderList()});
-  tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>saveCand(get(s.dataset.nt),['note'])});
+  tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>{const c=get(s.dataset.nt);if(!c)return;c.note=s.value;saveCand(c,['note'])}});
   tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
     const id=+b.dataset.del,c=get(id);if(c?.reserved_by&&!sameNick(c.reserved_by,me())){listMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.');return}
     try{if(SHARED){if(workflowReady){const deleted=await workflowRequest('rpc/solx_remove_candidate','POST',{p_id:id,p_actor:me()});if(deleted!==true)throw new Error('Kandidat wurde inzwischen geändert.')}else await sb('DELETE','?id=eq.'+id,null,'return=minimal')}
@@ -569,14 +581,17 @@ $('history-all').onclick=()=>{historyFilter=null;loadHistory()};
 $('overview-reload').onclick=async()=>{await syncList();renderOverview();loadHistory()};
 
 $('reload').onclick=async()=>{await syncList();renderList()};
-setInterval(()=>{if(SHARED&&$('list').classList.contains('on')&&!document.activeElement?.matches('#ctable input, #ctable select'))syncList().then(renderList);else if(SHARED&&$('overview').classList.contains('on'))syncList().then(()=>{renderOverview();loadHistory()})},30000);
+const editingList=()=>!!document.activeElement?.matches('#ctable input, #ctable select');
+setInterval(()=>{if(!SHARED||document.hidden)return;if($('list').classList.contains('on')&&!editingList())syncList().then(()=>{if(!editingList())renderList()});else if($('overview').classList.contains('on'))syncList().then(()=>{renderOverview();loadHistory()})},30000);
 $('refresh').onclick=async()=>{
-  if(!cands.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
-  try{const fresh=await fetchByIds(cands.map(c=>c.id),listMsg);
+  // Abgeschlossene Kandidaten auslassen: Speichern würde ihre 60-Tage-Wiedervorlage neu starten.
+  const ids=cands.filter(c=>c.status!=='Aussortiert'&&!REVISIT_STATUS.includes(c.status)).map(c=>c.id);
+  if(!ids.length)return;const b=$('refresh');b.disabled=true;b.textContent='Lädt …';
+  try{const fresh=await fetchByIds(ids,listMsg),updated=[];
     const keep=['status','note','contacted_by','contacted_at','added_by','added','de'];
-    for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,recentView({...allTier10View(c),...p}),{clanAct:clanOf(p)},k)}
+    for(const p of fresh){const c=cands.find(x=>x.id===p.id);if(!c)continue;const k={};keep.forEach(x=>k[x]=c[x]);Object.assign(c,recentView({...allTier10View(c),...p}),{clanAct:clanOf(p)},k);updated.push(c)}
     persist();
-    if(SHARED){for(let i=0;i<cands.length;i+=6)await Promise.all(cands.slice(i,i+6).map(c=>sb('PATCH','?id=eq.'+encodeURIComponent(c.id),{stats:toRow(c).stats,updated_by:me()||null},'return=minimal')));await syncList();}
+    if(SHARED){for(let i=0;i<updated.length;i+=6)await Promise.all(updated.slice(i,i+6).map(c=>sb('PATCH','?id=eq.'+encodeURIComponent(c.id),{stats:toRow(c).stats,updated_by:me()||null},'return=minimal')));await syncList();}
     listMsg('Stats aktualisiert.');renderList()}
   catch(e){listMsg(e.message)}
   b.disabled=false;b.textContent='Stats aktualisieren';
@@ -969,7 +984,7 @@ async function syncScoutWorkflow(force=false){
     let changed=marker!==scoutEventCursor;
     // Periodic lightweight reconciliation also catches out-of-order commits and manual DB changes.
     if(force||Date.now()-scoutLastFull>=30000){
-      const states=await sb('GET','?select=id,status,reserved_by,contacted_by&order=id.asc');
+      const states=await sbAll('?select=id,status,reserved_by,contacted_by&order=id.asc');
       if(!Array.isArray(states))throw new Error('Kandidatenstatus nicht verfügbar.');
       changed=changed||scoutFingerprint(states)!==scoutFingerprint(cands);scoutLastFull=Date.now();
     }
@@ -1338,6 +1353,7 @@ function applyRules(row){
   // Never apply an older response after a newer confirmed server version.
   if(centralRow&&row.revision<centralRow.revision)return;
   const changed=!requirements.same(crit,row.values);
+  if(crit.days!==row.values.days)clanCache.clear(); // Aktivität wurde mit der alten Tagesgrenze berechnet
   centralRow=row;crit={...row.values};save('clan-requirements',row);rulesReady=true;
   if(!rulesDirty){editRevision=row.revision;fillCrit();}
   else if(editRevision!==row.revision)requirementsMessage('Ein anderer Rekrutierer hat die Vorgaben geändert. Bitte neu laden, bevor du erneut bearbeitest.',true);
@@ -1400,7 +1416,7 @@ $('saveall').onclick=async()=>{
   const st=$('savest');
   if(!me()){st.textContent='Bitte deinen Namen eintragen.';return}
   if(SHARED){st.textContent='Prüfe Clan-Passwort …';await syncList();await loadClanRequirements();
-    if(/falsch|Zugriff|Fehler|Bitte/.test($('lst').textContent)){st.textContent=$('lst').textContent;return}}
+    if(!listLoaded){st.textContent=$('lst').textContent;return}}
   st.textContent='Gespeichert ✓';setTimeout(()=>tab('check'),800);
 };
 

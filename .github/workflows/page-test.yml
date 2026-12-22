@@ -4,9 +4,9 @@ name: Seiten-Test
 on:
   push:
     branches: [main]
-    paths: ['*.html', '*.js', '*.css', 'tests/**', '.github/workflows/page-test.yml']
+    paths: ['*.html', '*.js', '*.css', 'scout/recruitment.js', 'scout/requirements.js', 'tests/**', '.github/workflows/page-test.yml']
   pull_request:
-    paths: ['*.html', '*.js', '*.css', 'tests/**', '.github/workflows/page-test.yml']
+    paths: ['*.html', '*.js', '*.css', 'scout/recruitment.js', 'scout/requirements.js', 'tests/**', '.github/workflows/page-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
