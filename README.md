@@ -23,3 +23,10 @@ Daten: offizielle Wargaming-API (api.worldoftanks.eu).
 ## Gemeinsame Clan-Anforderungen
 
 `supabase-clan-requirements.sql` einmal im SQL Editor des bestehenden Projekts ausführen. Die Migration ändert weder Kandidaten noch das Clan-Passwort. Startwert 2.500 T10-DPG. In **Einstellungen → Clan-Anforderungen** werden Änderungen ausdrücklich für alle gespeichert; gleichzeitige Änderungen werden erkannt. Der bestehende Clan-Schlüssel berechtigt zum Lesen und Speichern, der eingegebene WoT-Name ist keine separate Authentifizierung. Der Scout liest ausschließlich öffentliche numerische Suchgrenzen ohne Clan-Passwort. Gelockerte Suchgrenzen werden nach dem nächsten vollständigen Lauf wirksam; weiterhin gelten technische Vorfilter des Scouts (z. B. Mindest-Gefechte gesamt und Gesamt-DPG).
+
+## Seiten-Test
+
+Bei jeder Änderung an `index.html`, `*.js` oder `*.css` läuft der GitHub-Workflow
+„Seiten-Test“ (`.github/workflows/page-test.yml`). Er lädt die Seite mit Testdaten,
+klickt alle Reiter durch und schlägt bei JavaScript-Fehlern fehl. Lokal:
+`python3 -m http.server 8765` und dann `node tests/smoke.cjs`.

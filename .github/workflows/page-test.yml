@@ -1,0 +1,34 @@
+name: Seiten-Test
+# Lädt die Seite bei jeder Änderung an HTML/JS/CSS, klickt alle Reiter durch
+# und meldet JavaScript-Fehler. Scout-Commits (nur JSON-Daten) lösen ihn nicht aus.
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', '*.css', 'tests/**', '.github/workflows/page-test.yml']
+  pull_request:
+    paths: ['*.html', '*.js', '*.css', 'tests/**', '.github/workflows/page-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: page-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Playwright installieren
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Seite lokal starten
+        run: |
+          python3 -m http.server 8765 >/tmp/http.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8765/index.html >/dev/null && break; sleep 0.5; done
+      - name: Alle Reiter durchklicken
+        run: node tests/smoke.cjs
