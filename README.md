@@ -30,3 +30,10 @@ Bei jeder Änderung an `index.html`, `*.js` oder `*.css` läuft der GitHub-Workf
 „Seiten-Test“ (`.github/workflows/page-test.yml`). Er lädt die Seite mit Testdaten,
 klickt alle Reiter durch und schlägt bei JavaScript-Fehlern fehl. Lokal:
 `python3 -m http.server 8765` und dann `node tests/smoke.cjs`.
+
+## Reihenfolge der SQL-Dateien
+
+Bei einer Neueinrichtung: `supabase-setup.sql`, `supabase-recruitment-workflow.sql`,
+`supabase-membership-sync.sql`, `supabase-clan-requirements.sql`. Wird
+`supabase-recruitment-workflow.sql` später noch einmal ausgeführt, danach auch
+`supabase-membership-sync.sql` erneut ausführen, weil beide dieselbe Schutzfunktion anlegen.
