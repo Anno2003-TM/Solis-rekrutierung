@@ -817,13 +817,20 @@ async function openReservedDraft(p,text,kind="chat"){
     if(document.querySelector('section.on')?.id!==origin){draftNotice(result.status==='reserved'?'Für dich reserviert – in der Kandidatenliste kannst du den Entwurf erneut öffnen.':'Kontakt bestätigt. Öffne den Entwurf erneut.');refreshDraftViews();return;}
     draftNotice(msg);
     // Browser protocol handoff only after the explicit click AND confirmed ownership, never send.
-    window.location.href=uri;
+    openDraftUri(uri);
     refreshDraftViews();
   }catch(e){
     draftNotice(controller.signal.aborted?'Reservierung nicht rechtzeitig bestätigt. Bitte erneut klicken; eine bereits gespeicherte Reservierung bleibt bei dir.':e.message,true);
     refreshDraftViews();
     if(SHARED)syncScoutWorkflow(true);
   }finally{clearTimeout(timeout);draftPending.delete(id);if(inviting)refreshDraftViews();}
+}
+// Opera (GX) closes the whole tab when the page itself navigates to an external
+// protocol. Hand the link over through a short-lived hidden iframe there instead.
+function openDraftUri(uri){
+  if(!/\bOPR\//.test(navigator.userAgent)){window.location.href=uri;return}
+  const f=document.createElement('iframe');f.hidden=true;f.src=uri;document.body.appendChild(f);
+  setTimeout(()=>f.remove(),4000);
 }
 function reservedActions(p){
   const entry=cands.find(c=>String(c.id)===String(p.id));
