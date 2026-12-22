@@ -47,7 +47,8 @@ const save=(k,v)=>{try{localStorage.setItem('solx.'+k,JSON.stringify(v))}catch{}
 let centralRow=requirements.parseRow(load('clan-requirements',null));
 let crit=SHARED?{...(centralRow?.values||DEF)}:(requirements.validate({...DEF,...load('crit',{})})||{...DEF});
 let viewRecentMin=Math.max(0,Math.min(10000,Math.floor(Number(load('scout-view-rbmin',load('crit',{}).rbmin||0))||0)));
-const scoutCriteria=()=>requirements.view(crit,viewRecentMin);
+let viewDpg=requirements.personalDpg(load('scout-view-dpg',0));
+const scoutCriteria=()=>requirements.view(crit,viewRecentMin,viewDpg);
 let cands=(CFG.sbUrl&&CFG.sbKey)?[]:load('cands',[]);
 let last=[];
 /* Clan-Ränge */
@@ -1125,11 +1126,14 @@ function renderScout(){
   $('metric-target').textContent=fmt(scout.target_clans);
   $('scout-empty').hidden=!!ps.length||!!scout.missing;
   $('sinfo').textContent=scout.missing?'Der Scout ist noch nicht gelaufen. Der erste Lauf dauert etwa 20 bis 40 Minuten.':
-    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(crit.dpg)} DPG${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${sc.rbmin>0?' · mindestens '+fmt(sc.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':!Number.isFinite(comparison.eligibleAt)?' · Neu-passend-Vergleich ab dem nächsten aktualisierten Scout-Lauf.':''}`;
+    `Stand ${new Date(scout.generated_at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr · Filter: mindestens ${fmt(sc.dpg)} DPG${viewDpg?' (eigene Grenze, Clan-Vorgabe '+fmt(crit.dpg)+')':''}${poach?' · nur aktive deutsche Clans':' · Clan unter '+fmt(crit.inact)+' % aktiv'}.${sc.rbmin>0?' · mindestens '+fmt(sc.rbmin)+' Recent-Gefechte':''}${newScope?' · alle '+fmt(scout.tier10_count)+' Tier-X-Panzer':' · bisherige Meta-Auswahl; wird mit dem nächsten neuen Scout-Lauf auf alle T10 erweitert.'}${!comparisonAvailable?' · Neu-Vergleich ab dem nächsten vollständigen Lauf.':!Number.isFinite(comparison.eligibleAt)?' · Neu-passend-Vergleich ab dem nächsten aktualisierten Scout-Lauf.':''}`;
   const bounds=$('scout-requirements-note');
-  const pendingBounds=newScope&&!requirements.covers(scout.criteria,crit);
-  bounds.hidden=!pendingBounds;
-  if(pendingBounds)bounds.textContent='Gelockerte Clan-Vorgaben: Die aktuelle Scout-Datei enthält noch nicht den gesamten erweiterten Suchbereich. Der nächste vollständige Lauf ergänzt ihn automatisch.';
+  // DPG separat prüfen: die Sammelgrenze liegt unter der Clan-Vorgabe, damit eigene Grenzen funktionieren.
+  const dataDpg=Number(poach?scout.criteria?.poachT10Dpg:scout.criteria?.minMetaDpg),lowDpg=newScope&&Number.isFinite(dataDpg)&&dataDpg>sc.dpg;
+  const pendingBounds=newScope&&!requirements.covers({...scout.criteria,minMetaDpg:0,poachT10Dpg:0},crit);
+  bounds.hidden=!pendingBounds&&!lowDpg;
+  if(lowDpg)bounds.textContent='Die aktuelle Scout-Datei enthält erst Spieler ab '+fmt(dataDpg)+' DPG. Spieler ab '+fmt(sc.dpg)+' DPG kommen mit dem nächsten nächtlichen Scout-Lauf dazu.';
+  else if(pendingBounds)bounds.textContent='Gelockerte Clan-Vorgaben: Die aktuelle Scout-Datei enthält noch nicht den gesamten erweiterten Suchbereich. Der nächste vollständige Lauf ergänzt ihn automatisch.';
   $('stable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell">${detailButton(p,"scout")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${newById.has(String(p.id))?'<span class="scout-new-badge '+esc(newById.get(String(p.id)).kind)+'" title="'+esc(newById.get(String(p.id)).title)+'">'+esc(newById.get(String(p.id)).label)+'</span> ':''}${cpBtns(p)}${ownReserved.has(String(p.id))?' <span class="scout-reserved-badge">Für dich reserviert</span>':known.has(String(p.id))?' <span class="v warn">auf der Liste</span>':''}${revisitBy.has(String(p.id))?' <span class="v warn" title="Wiedervorlage nach '+REVISIT_DAYS+' Tagen">früher: '+esc(revisitBy.get(String(p.id)).status)+'</span>':''}<div class="small note"><a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a> · ${esc((p.top||[]).map(t=>t.n).slice(0,3).join(', '))}</div></td>
    <td class="n recent-dpg">${recentCell(p)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}<div class="small note">${fmt(p.mb)} Gef.</div>${p.t10wn8!=null?wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10'):''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}<div class="small note">${p.b30!=null?fmt(p.b30)+' Gef. in 30 Tagen'+(p.b30src?.includes('hochgerechnet')?' (hochgerechnet)':''):'30 Tage: noch keine Daten'}</div></td>
@@ -1142,6 +1146,8 @@ function renderScout(){
 }
 $('snew').onchange=renderScout;$('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
 function fillRecentSample(){$('sminrb').value=viewRecentMin;$('sminrb').title='Persönlicher, zusätzlicher Mindestwert. Clan-Vorgabe: '+crit.rbmin+' Recent-Gefechte. 0 = nur Clan-Vorgabe.'}
+function fillViewDpg(){const el=$('sdpg');if(!el)return;el.value=viewDpg||'';el.placeholder=fmt(crit.dpg);el.title='Eigene T10-DPG-Grenze nur für deine Ansicht, ab '+fmt(requirements.PERSONAL_MIN_DPG)+'. Leer = Clan-Vorgabe ('+fmt(crit.dpg)+').'}
+fillViewDpg();$('sdpg').onchange=()=>{viewDpg=requirements.personalDpg($('sdpg').value);save('scout-view-dpg',viewDpg);fillViewDpg();renderScout()};
 fillRecentSample();$('sminrb').oninput=()=>{viewRecentMin=Math.max(0,Math.min(10000,Math.floor(Number($('sminrb').value)||0)));save('scout-view-rbmin',viewRecentMin);renderScout()};
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};$('ssort').value=k;renderScout()};
@@ -1332,7 +1338,7 @@ function applyRules(row){
   centralRow=row;crit={...row.values};save('clan-requirements',row);rulesReady=true;
   if(!rulesDirty){editRevision=row.revision;fillCrit();}
   else if(editRevision!==row.revision)requirementsMessage('Ein anderer Rekrutierer hat die Vorgaben geändert. Bitte neu laden, bevor du erneut bearbeitest.',true);
-  refreshRulesUI();fillRecentSample();if(changed){if(last.length)renderResults();renderScout();}
+  refreshRulesUI();fillRecentSample();fillViewDpg();if(changed){if(last.length)renderResults();renderScout();}
 }
 async function loadClanRequirements({discard=false}={}){
   if(!SHARED){if(discard){rulesDirty=false;fillCrit();refreshRulesUI();}return;}
@@ -1354,7 +1360,7 @@ async function loadClanRequirements({discard=false}={}){
 async function saveClanRequirements(){
   const draft=readCrit();
   if(!draft){requirementsMessage('Bitte gültige Werte innerhalb der erlaubten Grenzen eingeben.',true);return;}
-  if(!SHARED){crit=draft;save('crit',crit);rulesDirty=false;fillCrit();refreshRulesUI();fillRecentSample();if(last.length)renderResults();renderScout();requirementsMessage('Lokal gespeichert.');return;}
+  if(!SHARED){crit=draft;save('crit',crit);rulesDirty=false;fillCrit();refreshRulesUI();fillRecentSample();fillViewDpg();if(last.length)renderResults();renderScout();requirementsMessage('Lokal gespeichert.');return;}
   if(!rulesReady||rulesSaving||!rulesDirty||editRevision!==centralRow?.revision)return;
   const actor=me();if(!/^[A-Za-z0-9_-]{2,24}$/.test(actor)){requirementsMessage('Bitte zuerst einen gültigen WoT-Namen hinterlegen.',true);return;}
   rulesSaving=true;refreshRulesUI();requirementsMessage('Gemeinsame Vorgaben werden gespeichert …');

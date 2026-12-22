@@ -16,7 +16,7 @@ const APP = process.env.WG_APP_ID;
 if (!APP) { console.error('WG_APP_ID fehlt'); process.exit(1); }
 const API = 'https://api.worldoftanks.eu/wot/';
 const C = {
-  minMetaDpg: 2500,      // Sammel-Grenze für DPG auf allen T10 (Webseite filtert danach)
+  minMetaDpg: 2000,      // Sammel-Grenze für DPG auf allen T10 (Webseite filtert danach)
   minTankBattles: 1,     // alle Gefechte zählen; Mindeststichprobe gilt pro Spieler
   minMetaBattles: 30,    // Sammel-Grenze Gefechte auf T10
   minWr: 45,             // Vorfilter Siegrate gesamt (%)
@@ -34,7 +34,7 @@ const C = {
   recentMinSpan: 5,      // frühestens nach X Tagen Verlauf wird Recent berechnet
   recentMinBattles: 15,  // mindestens X T10-Gefechte im Zeitraum
   // Abwerben: Spieler aus aktiven deutschen Clans (strengerer Vorfilter, damit der Lauf nicht explodiert)
-  poachMinBattles: 5000, poachMinWr: 0, poachSkipRoles: ['commander','executive_officer','personnel_officer'], poachMinDpgAll: 2000, poachActiveDays: 7, poachMax: 6000, poachT10Dpg: 2500, poachT10Battles: 50,
+  poachMinBattles: 5000, poachMinWr: 0, poachSkipRoles: ['commander','executive_officer','personnel_officer'], poachMinDpgAll: 2000, poachActiveDays: 7, poachMax: 6000, poachT10Dpg: 2000, poachT10Battles: 50,
 };
 
 // WN8 (Standardformel) aus Wargaming-Panzerstatistik und Erwartungswerten

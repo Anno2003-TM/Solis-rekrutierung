@@ -8,7 +8,7 @@
 <meta name="description" content="Rekrutierungs-Dashboard für den World of Tanks Clan [SOLX] Solis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="solis.css?v=20261222-followup">
+<link rel="stylesheet" href="solis.css?v=20261222-own-dpg">
 <script>try{const t=localStorage.getItem("solx.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -56,6 +56,7 @@
       <label>Spieler oder Clan suchen<input id="sq" type="search" placeholder="Name oder Clan-Tag" aria-label="Suchen"></label>
       <label id="stype-wrap">Clanstatus<select id="stype" aria-label="Art"><option value="">Alle Arten</option><option value="clanlos">Clanlos</option><option value="Clan inaktiv">Inaktiver Clan</option><option value="Mini-Clan">Mini-Clan</option></select></label>
       <label>Sortierung<select id="ssort" aria-label="Sortierung"><option value="rdpg" selected>Recent-DPG</option><option value="kdpg">DPG letzte 1000 Gef.</option><option value="mdpg">Gesamt-DPG</option><option value="mb">Meiste T10-Gefechte</option><option value="wr">Höchste Siegrate</option><option value="last">Zuletzt gespielt</option><option value="b30">Meiste Gefechte (30 Tage)</option><option value="name">Name A–Z</option><option value="clan">Clan</option></select></label>
+      <label class="recent-sample-filter">Eigene DPG-Grenze<input type="number" id="sdpg" min="2000" max="15000" step="50" placeholder="2.500" aria-label="Eigene T10-DPG-Grenze für deine Ansicht"></label>
       <label class="recent-sample-filter">Recent-Stichprobe (Ansicht)<input type="number" id="sminrb" min="0" max="10000" step="5" value="0" title="Zusätzlicher persönlicher Filter; 0 = nur Clan-Vorgabe" aria-label="Persönlicher zusätzlicher Mindestwert an Recent-T10-Gefechten"></label>
       <div class="scout-filter-toggles"><label class="checkline"><input type="checkbox" id="snew" disabled> <span id="snew-label">Neu seit letztem Lauf</span></label><label class="checkline"><input type="checkbox" id="shide" checked title="Deine eigenen offenen Reservierungen bleiben sichtbar"> Bereits gelistete ausblenden</label></div>
     </div>
@@ -194,9 +195,9 @@
 <dialog id="player-detail" class="player-detail" aria-labelledby="player-detail-title"><div class="detail-heading"><div><h2 id="player-detail-title"></h2><p class="note" id="player-detail-subtitle"></p></div><form method="dialog"><button class="btn alt" aria-label="Spielerdetails schließen">Schließen</button></form></div><div id="player-detail-content"></div></dialog>
 
 <script src="scout/recruitment.js?v=20261218-direct-reservation"></script>
-<script src="scout/requirements.js?v=20261218-central-rules"></script>
+<script src="scout/requirements.js?v=20261222-own-dpg"></script>
 <script src="operations.js?v=20261219-ops-014"></script>
- <script src="app.js?v=20261222-followup"></script>
+ <script src="app.js?v=20261222-own-dpg"></script>
 </body>
 </html>
 

@@ -21,12 +21,16 @@ test('revisioned database values must be complete and valid',()=>{
 });
 test('stricter targets use the existing collection while loosened targets widen it',()=>{
   const base=collectionBounds(DEFAULTS);
-  assert.deepEqual(base,{minMetaDpg:2500,minMetaBattles:30,inactivePct:70,candidateActiveDays:14,poachT10Dpg:2500,poachT10Battles:50,poachActiveDays:7});
+  assert.deepEqual(base,{minMetaDpg:2000,minMetaBattles:30,inactivePct:70,candidateActiveDays:14,poachT10Dpg:2000,poachT10Battles:50,poachActiveDays:7});
   assert.ok(covers(base,{...DEFAULTS,dpg:3000,t10b:100,days:3,inact:30}));
-  const loose={...DEFAULTS,dpg:2100,t10b:12,days:30,inact:80};
+  const loose={...DEFAULTS,dpg:1900,t10b:12,days:30,inact:80};
   const widened=collectionBounds(loose);
-  assert.equal(widened.minMetaDpg,2100);assert.equal(widened.minMetaBattles,12);
+  assert.equal(widened.minMetaDpg,1900);assert.equal(widened.minMetaBattles,12);
   assert.equal(widened.candidateActiveDays,30);assert.equal(widened.inactivePct,80);
   assert.equal(covers(base,loose),false);assert.equal(covers(widened,loose),true);
   assert.equal(collectionBounds({...DEFAULTS,days:-10}),null);
+});
+test('personal DPG view can go below the clan target but not below the collection floor',()=>{
+  const c={...DEFAULTS};assert.equal(view(c,0,0).dpg,2500);assert.equal(view(c,0,2200).dpg,2200);
+  assert.equal(view(c,0,1500).dpg,req.PERSONAL_MIN_DPG);assert.equal(view(c,0,3100).dpg,3100);assert.equal(c.dpg,2500);
 });
