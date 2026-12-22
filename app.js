@@ -323,6 +323,11 @@ const sameNick=(a,b)=>!!a&&!!b&&String(a).toLowerCase()===String(b).toLowerCase(
 // Wiedervorlage: abgelehnte Spieler nach REVISIT_DAYS wieder vorschlagen
 const REVISIT_DAYS=60,REVISIT_STATUS=['Kein Interesse','Abgelehnt'];
 const isRevisit=c=>!!c&&REVISIT_STATUS.includes(c.status)&&(Date.now()-(Date.parse(c.updated_at)||Date.parse(c.contacted_at)||Number(c.added)||Date.now()))/864e5>=REVISIT_DAYS;
+// Nachfassen: wer seit FOLLOWUP_DAYS auf „Angeschrieben“ steht, wird markiert.
+const FOLLOWUP_DAYS=3,FOLLOWUP_FILTER='__followup';
+const contactAgeDays=c=>{const t=Date.parse(c?.contacted_at)||Date.parse(c?.updated_at);return t?Math.floor((Date.now()-t)/864e5):null};
+const needsFollowup=c=>!!c&&c.status==='Angeschrieben'&&(contactAgeDays(c)??0)>=FOLLOWUP_DAYS;
+const followupTag=c=>needsFollowup(c)?'<div class="followup-tag" title="Seit '+contactAgeDays(c)+' Tagen angeschrieben ohne Statusänderung">Nachfassen fällig · '+contactAgeDays(c)+' Tage</div>':'';
 const blockedInScout=(entry,actor)=>!!entry&&((!!entry.reserved_by&&!sameNick(entry.reserved_by,actor))||(!!entry.contacted_by&&!sameNick(entry.contacted_by,actor)));
 const STATS_SKIP=['reserved_by','reserved_at','status','note','contacted_by','contacted_at','added_by','added','updated_by','updated_at'];
 function toRow(c){const stats={};for(const[k,v]of Object.entries(c))if(!STATS_SKIP.includes(k)&&k!=='id'&&k!=='name')stats[k]=v;
@@ -426,7 +431,7 @@ async function addCand(p,status='Neu'){
   finally{pendingAdds.delete(p.id)}
 }
 function persist(){if(!SHARED)save('cands',cands);$('cnt').textContent=cands.length?fmt(cands.length):''}
-$('flt').innerHTML+=ACTIVE_STATUS.map(s=>`<option>${s}</option>`).join('');
+$('flt').innerHTML+=`<option value="${FOLLOWUP_FILTER}">Nachfassen fällig</option>`+ACTIVE_STATUS.map(s=>`<option>${s}</option>`).join('');
 $('flt').onchange=renderList;
 $('owner-filter').onchange=renderList;
 $('joined-only').onchange=renderList;
@@ -449,7 +454,7 @@ function populateRecruiters(){
 function ownerMatches(c,owner){
   return !owner||owner==='reserved'&&sameNick(c.reserved_by,me())||owner==='mine'&&sameNick(c.contacted_by,me())||owner==='free'&&!c.reserved_by&&!c.contacted_by||owner.startsWith('nick:')&&(sameNick(c.reserved_by,owner.slice(5))||sameNick(c.contacted_by,owner.slice(5)));
 }
-function matchesCandidate(c,f,q){return (f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))&&ownerMatches(c,$('owner-filter').value)&&(!$('joined-only').checked||isSolxMember(c))}
+function matchesCandidate(c,f,q){return (f===FOLLOWUP_FILTER?needsFollowup(c):f?c.status===f:c.status!=='Aussortiert')&&(!q||String(c.name||'').toLowerCase().includes(q))&&ownerMatches(c,$('owner-filter').value)&&(!$('joined-only').checked||isSolxMember(c))}
 function renderList(){
   populateRecruiters();renderRosterStatus();
   if(cands.some(c=>c.status==='Probezeit')&&!Array.from($('flt').options).some(o=>o.value==='Probezeit'))$('flt').add(new Option('Probezeit (Altbestand)','Probezeit'));
@@ -459,7 +464,7 @@ function renderList(){
   $('empty').textContent=cands.length?'Keine Kandidaten passend zur Suche oder zum Statusfilter.':'Noch keine Kandidaten. Prüfe Spieler und füge sie mit „Zur Liste“ hinzu.';
   $('ctable').querySelector('tbody').innerHTML=ps.map(p=>`<tr>
    <td class="player-cell">${detailButton(p,"list")}${p.wn8!=null?' '+wnTag(p.wn8,'WN8','WN8 gesamt (alle Panzer)'):''}${cpBtns(p)} ${draftBtn(p,"list")}${inviteBtn(p,"list")} ${vb(p)}<div class="small note">${dt(p.added)}${p.added_by?' von <span class="recruiter-name">'+esc(p.added_by)+'</span>':''} · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></td>
-   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select>${inviteBadge(p)}</td>
+   <td class="status-cell"><select class="candidate-status status-${Math.max(0,STATUS.indexOf(p.status))}" data-st="${p.id}" aria-label="Status für ${esc(p.name)}"${isSolxMember(p)&&p.status==='Aufgenommen'?' disabled title="Automatisch durch SOLX-Mitgliedschaft gesetzt"':''}>${(p.status==='Probezeit'?STATUS:ACTIVE_STATUS).map(s=>`<option value="${s}"${s===p.status?' selected':''}>${s==='Probezeit'?'Probezeit (Altbestand)':s}</option>`).join('')}</select>${followupTag(p)}${inviteBadge(p)}</td>
    <td class="recruiter-cell">${contactTxt(p)}</td>
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
@@ -520,6 +525,7 @@ function renderOverview(){
   const metrics=[
     ['Meine Reservierungen',all.filter(c=>sameNick(c.reserved_by,me())).length,'reserved',''],
     ['Meine Kontakte',all.filter(c=>sameNick(c.contacted_by,me())).length,'mine',''],
+    ['Meine Nachfass-Fälle',all.filter(c=>sameNick(c.contacted_by,me())&&needsFollowup(c)).length,'mine',FOLLOWUP_FILTER],
     ['Meine Gespräche',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Im Gespräch').length,'mine','Im Gespräch'],
     ['Meine Aufnahmen',all.filter(c=>sameNick(c.contacted_by,me())&&c.status==='Aufgenommen').length,'mine','Aufgenommen'],
     ['Ohne Zuordnung',all.filter(c=>!c.reserved_by&&!c.contacted_by&&c.status==='Neu').length,'free','Neu']
