@@ -262,14 +262,20 @@ async function fetchByIds(aid,prog=status){
 /* Bewertung */
 function days(ts){return ts?Math.floor((Date.now()/1000-ts)/86400):null}
 function clanOf(p){return p.clan?clanCache.get(+p.clan.clan_id)||p.clanAct||null:null}
+// Wie im Scout: Recent-DPG zählt, ohne Recent-Wert der Gesamt-DPG.
+function ratedDpg(p){
+  const v=recentView(p),recent=hasRecent(v)&&recentScope(v)===T10_SCOPE;
+  return {dpg:recent?Number(v.rdpg):p.mdpg??null,recent};
+}
 function judge(p){
-  const c=crit,r=[],dpg=p.mdpg??null,mb=p.mb??p.t10b;
+  const c=crit,r=[],{dpg}=ratedDpg(p),mb=p.mb??p.t10b;
   r.push({k:'T10-DPG',ok:dpg!=null&&dpg>=c.dpg,soft:dpg!=null&&dpg>=c.dpg*.9});
   r.push({k:'T10-Gefechte',ok:mb>=c.t10b,soft:mb>=c.t10b/2});
   r.push({k:'Siegrate',ok:p.wr!=null&&p.wr>=c.wr,soft:p.wr!=null&&p.wr>=c.wr-1.5});
   const dd=days(p.last);r.push({k:'Aktiv',ok:dd!=null&&dd<=c.days});
   if(c.lang&&(p.de||p.lang))r.push({k:'Deutsch',ok:!!p.de||p.lang===c.lang,soft:true});
-  if(c.noclan==='1'){const ca=clanOf(p);r.push({k:!p.clan?'Clanlos':'Clan inaktiv',ok:!p.clan||(ca&&ca.pct<c.inact),soft:false})}
+  // Gezielt abgeworbene Spieler kommen aus aktiven Clans; der Clanstatus zählt dort wie im Scout nicht.
+  if(c.noclan==='1'&&!(p.clan&&recruitment.isPoach(p))){const ca=clanOf(p);r.push({k:!p.clan?'Clanlos':'Clan inaktiv',ok:!p.clan||(ca&&ca.pct<c.inact),soft:false})}
   const fails=r.filter(x=>!x.ok),hard=fails.filter(x=>!x.soft);
   const verdict=!fails.length?['ok','Passt']:!hard.length?['warn','Knapp']:['bad','Passt nicht'];
   return{r,verdict};
@@ -303,13 +309,13 @@ function renderResults(){
   if($('onlyok').checked)ps=ps.filter(p=>judge(p).verdict[0]!=='bad');
   if(!ps.length){$('results').innerHTML=last.length?'<p class="note">Keiner erfüllt die Anforderungen.</p>':'';return}
   $('results').innerHTML=ps.map(p=>{
-    const{r}=judge(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
-    const pct=Math.min(100,(p.mdpg||0)/crit.dpg*100);
+    const{r}=judge(p),rated=ratedDpg(p),inC=cands.find(c=>c.id===p.id),inList=!!inC;
+    const pct=crit.dpg?Math.min(100,(rated.dpg||0)/crit.dpg*100):100;
     return`<div class="card"><div class="row" style="margin-top:0;justify-content:space-between">
       <div><h3 style="font-size:26px">${detailButton(p,"results")} ${vb(p)}</h3><div class="note">${inC?`<b class="warn">Schon auf der Liste: ${esc(inC.status)}${inC.contacted_by?' (angeschrieben von <span class="recruiter-name">'+esc(inC.contacted_by)+'</span>)':inC.reserved_by?' (reserviert für <span class="recruiter-name">'+esc(inC.reserved_by)+'</span>)':''}</b><br>`:''}${clanTxt(p)}<div>${langTxt(p)} · letztes Gefecht ${lastTxt(p)} · ${fmt(p.battles)} Gefechte · <a href="${tomato(p)}" target="_blank" rel="noopener">tomato.gg</a></div></div></div>
       <div class="candidate-actions result-actions">${draftBtn(p,"results")}${inviteBtn(p,"results")}${inList?(reservedActions(p)||`<button class="btn alt" disabled>Auf der Liste</button>`):`<button class="btn alt scout-contact" data-add="${p.id}" data-add-status="Angeschrieben" title="Nach dem Senden als angeschrieben speichern">Angeschrieben</button><button class="btn alt scout-add" data-add="${p.id}" data-add-status="Neu" title="Ohne Kontaktzuordnung zur Liste hinzufügen">Zur Liste</button>`}</div></div>
       <div class="grid" style="margin-top:14px">
-       <div><div class="note">T10-DPG (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(p.mdpg)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+       <div><div class="note">T10-DPG ${rated.recent?'recent':'gesamt'} (Ziel ${fmt(crit.dpg)})</div><div class="big ${cls(r[0].ok,r[0].soft)}">${fmt(rated.dpg)}</div><div class="bar"><i style="width:${pct}%"></i></div>${rated.recent?`<div class="note">Gesamt: ${fmt(p.mdpg)}</div>`:''}</div>
        <div><div class="note">Gefechte auf T10</div><div class="big ${cls(r[1].ok,r[1].soft)}">${fmt(p.mb)}</div><div class="note">Siegrate auf T10: ${fmt(p.mwr,1)} %</div></div>
        <div><div class="note">Siegrate gesamt</div><div class="big ${cls(r[2].ok,r[2].soft)}">${fmt(p.wr,1)} %</div><div class="note">Ø DPG gesamt ${fmt(p.dpg)}</div></div>
        <div><div class="note">Meistgespielte T10</div>${p.top.length?p.top.map(t=>`<div class="small">${esc(t.n)}: ${fmt(t.b)} · ${fmt(t.dpg)} DPG</div>`).join(''):'<div class="small">keine</div>'}</div>

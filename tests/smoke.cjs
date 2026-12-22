@@ -15,6 +15,11 @@ const BASE=process.env.SMOKE_URL||'http://localhost:8765/index.html';
   // Mehr als 1.000 Einträge: Supabase liefert pro Abfrage höchstens 1.000 Zeilen.
   for(let i=0;i<1100;i++)rows.push(row(510000000+i,'Smoke_Weg_'+i,'Aussortiert',9));
   rows.push(row(520000000,'Smoke_Wieder','Kein Interesse',70));
+  // Bewertung wie im Scout: Recent-DPG zählt vor Gesamt-DPG, Abwerben auch aus aktiven Clans.
+  const active={tag:'ABC',name:'Aktiv',clan_id:1},stats={stats_scope:'all-tier10-v1',recent_scope:'all-tier10-v1',mb:500,wr:55,last:Math.floor(now/1000),clan:null};
+  rows[0].stats={...stats,mdpg:2000,rdpg:3200,rb:120,rdays:30};
+  rows[1].stats={...stats,mdpg:3200,rdpg:2000,rb:120,rdays:30};
+  rows[2].stats={...stats,mdpg:3200,why:'aktiver Clan',clan:active,clanAct:{id:1,count:50,active:45,pct:90}};
   const writes=[];
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/,route=>{
     const u=route.request().url();
@@ -44,6 +49,10 @@ const BASE=process.env.SMOKE_URL||'http://localhost:8765/index.html';
   await page.click('nav [data-t="list"]');await page.waitForTimeout(400);
   const listed=await page.$$eval('#ctable tbody tr',r=>r.length);
   if(listed!==4)errors.push('Kandidatenliste zeigt '+listed+' statt 4 Testkandidaten');
+  for(const [name,want] of [['Smoke_Alt','Passt'],['Smoke_Neu','Passt nicht'],['Smoke_Talk','Passt']]){
+    const got=await page.locator('#ctable tbody tr',{hasText:name}).locator('.player-cell .v').first().textContent();
+    if(got!==want)errors.push('Bewertung '+name+': '+got+' statt '+want);
+  }
   const total=(await page.textContent('#cnt')).replace(/\D/g,'');
   if(total!=='1104')errors.push('Es wurden '+total+' statt 1104 Einträge geladen (1.000er-Grenze)');
   await page.fill('[data-nt="500000002"]','Testnotiz');await page.press('[data-nt="500000002"]','Tab');await page.waitForTimeout(300);
