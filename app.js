@@ -1147,7 +1147,10 @@ function renderScout(){
 $('snew').onchange=renderScout;$('shide').onchange=renderScout;$('sq').oninput=renderScout;$('stype').onchange=renderScout;
 function fillRecentSample(){$('sminrb').value=viewRecentMin;$('sminrb').title='Persönlicher, zusätzlicher Mindestwert. Clan-Vorgabe: '+crit.rbmin+' Recent-Gefechte. 0 = nur Clan-Vorgabe.'}
 function fillViewDpg(){const el=$('sdpg');if(!el)return;el.value=viewDpg||'';el.placeholder=fmt(crit.dpg);el.title='Eigene T10-DPG-Grenze nur für deine Ansicht, ab '+fmt(requirements.PERSONAL_MIN_DPG)+'. Leer = Clan-Vorgabe ('+fmt(crit.dpg)+').'}
-fillViewDpg();$('sdpg').onchange=()=>{viewDpg=requirements.personalDpg($('sdpg').value);save('scout-view-dpg',viewDpg);fillViewDpg();renderScout()};
+fillViewDpg();
+// Beim Tippen sofort speichern (ohne das Feld umzuschreiben), beim Verlassen auf gültigen Wert setzen.
+$('sdpg').oninput=()=>{viewDpg=requirements.personalDpg($('sdpg').value);save('scout-view-dpg',viewDpg)};
+$('sdpg').onchange=()=>{viewDpg=requirements.personalDpg($('sdpg').value);save('scout-view-dpg',viewDpg);fillViewDpg();renderScout()};
 fillRecentSample();$('sminrb').oninput=()=>{viewRecentMin=Math.max(0,Math.min(10000,Math.floor(Number($('sminrb').value)||0)));save('scout-view-rbmin',viewRecentMin);renderScout()};
 $('ssort').onchange=()=>{const v=$('ssort').value;sortS={k:v,dir:['name','clan'].includes(v)?1:-1};renderScout()};
 $('stable').querySelector('thead').onclick=e=>{const k=e.target.closest('th')?.dataset.s;if(!k)return;sortS=sortS.k===k?{k,dir:-sortS.dir}:{k,dir:['name','clan'].includes(k)?1:-1};$('ssort').value=k;renderScout()};
