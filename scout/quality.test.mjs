@@ -23,6 +23,9 @@ test('explicit null is distinguished from malformed or omitted responses',()=>{
 });
 test('incomplete clan rosters, duplicate tank ids and empty tank histories are rejected',()=>{
   assert.equal(validClan({clan_id:1,tag:'X',name:'X',members_count:5,members:[{account_id:2}]},1),false);
+  const members=n=>Array.from({length:n},(_,i)=>({account_id:i+1}));
+  assert.equal(validClan({clan_id:1,tag:'X',name:'X',members_count:18,members:members(16)},1),true);
+  assert.equal(validClan({clan_id:1,tag:'X',name:'X',members_count:18,members:members(10)},1),false);
   const c={clan_id:1,tag:'X',name:'X',members_count:2,members:[{account_id:2},{account_id:3}]};
   assert.equal(validClan(c,1),true);
   const tank={tank_id:1,all:{battles:10,wins:5,damage_dealt:10000}};
