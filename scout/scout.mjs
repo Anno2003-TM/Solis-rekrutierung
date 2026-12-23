@@ -7,6 +7,7 @@ import { createProgress } from './progress.mjs';
 import { createHash } from 'node:crypto';
 import recruitment from './recruitment.js';
 import requirements from './requirements.js';
+import { isGermanClan, portalQueue, parseLanguages } from './german.mjs';
 import { HISTORY_DAYS, record, ownMeasurements, useOwnRecent, useOwnThousand, reuseTomato } from './recent.mjs';
 import { QUALITY_VERSION, createAudit, auditBatch, batchProblems, discoveryIssues, skippedOk, finalIssues, validAccount, validClan, validTanks, id, whole } from './quality.mjs';
 const STATS_SCOPE='all-tier10-v1';
@@ -28,6 +29,8 @@ const C = {
   leaverDays: 60,        // Clan-Verlasser so viele Tage weiter beobachten
   histClansPerRun: 2500, // so viele deutsche Clans pro Lauf im Clanverlauf auf Austritte prüfen (rotierend)
   histGapMs: 600,        // Pause zwischen Clanverlauf-Abfragen
+  langClansPerRun: 3000, // so viele Clans pro Lauf im Clanportal nach ihrer Sprache fragen (rotierend, Ergebnis bleibt gespeichert)
+  langGapMs: 300,
   miniClan: 3,           // Clans mit höchstens X Mitgliedern gelten als Mini-Clan
   ownClan: 500163536,
   recentDays: 30,        // Zeitraum für Recent-DPG
@@ -91,7 +94,7 @@ const prior=readJson(OUT_FILE), priorQuality=readJson(QUALITY_FILE);
 const attemptAt=new Date().toISOString();
 let qualityWritten=false;
 const audit=createAudit(),staged={};
-const allowedStage=new Set(['wn8exp.json','german-clans.json','histcursor.json','members.json','leavers.json','history.json']);
+const allowedStage=new Set(['wn8exp.json','german-clans.json','clan-langs.json','histcursor.json','members.json','leavers.json','history.json']);
 const atomic=(file,value)=>{const tmp=new URL(file.href+'.tmp');writeFileSync(tmp,JSON.stringify(value));renameSync(tmp,file)};
 function report(status,issues=[],metrics={},warnings=[]){
   mkdirSync(new URL('../data/',import.meta.url),{recursive:true});
@@ -124,14 +127,23 @@ function readCheckpoint(){
   }catch(e){console.warn('Tomato-Zwischenstand konnte nicht geladen werden:',e.message)}
   return null;
 }
-const DE_WORDS = ['und','wir','der','die','das','ist','nicht','für','fuer','mit','sind','ein','eine','auf','suchen','spieler','mitglieder','spaß','spass','gefechte','mikro','discord','uns','euch','bei','auch','oder','zu','wer','lust','teamspeak','aktiv','zusammen'];
-const DE_STRONG = /deutsch|german|\bdach\b|österreich|schweiz/i;
-function isGerman(c) {
-  const t = ` ${c.name || ''} ${c.motto || ''} ${c.description || ''} `.toLowerCase();
-  if (DE_STRONG.test(t)) return true;
-  const words = new Set(t.split(/[^a-zäöüß]+/).filter(Boolean));
-  const hits = DE_WORDS.filter(w => ['discord','aktiv','lust'].includes(w) ? false : words.has(w)).length;
-  return hits >= 4 || (hits >= 2 && /[äöüß]/.test(t));
+// Sprache aus dem Clanportal nachladen. Fällt das Portal aus, zählt für diese Clans weiter nur der Text.
+async function loadLanguages(queue,cache,day){
+  const batch=queue.slice(0,C.langClansPerRun);let i=0,ok=0,fails=0,next=0;
+  console.log('Sprache im Clanportal:',batch.length,'von',queue.length,'offenen Clans');
+  await Promise.all(Array.from({length:3},async()=>{
+    while(i<batch.length&&fails<10){
+      const cid=batch[i++],wait=next-Date.now();next=Math.max(Date.now(),next)+C.langGapMs;
+      if(wait>0)await sleep(wait);
+      try{
+        const r=await fetch(`https://eu.wargaming.net/clans/wot/${cid}/api/claninfo/`,{headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'},signal:AbortSignal.timeout(20000)});
+        const langs=r.ok?parseLanguages(await r.json()):null;
+        if(langs===null){fails++;if(r.status===429)await sleep(15000);}else{cache[cid]=[day,langs];ok++;fails=0;}
+      }catch{fails++;}
+      prog(ok,batch.length);
+    }
+  }));
+  if(ok<batch.length)audit.warnings.push('Clansprache: '+ok+'/'+batch.length+' geprüft; Rest folgt im nächsten Lauf');
 }
 
 const now = Date.now() / 1000;
@@ -207,7 +219,7 @@ async function main() {
   const GC = new URL('../data/german-clans.json', import.meta.url);
   const today0 = Math.floor(Date.now() / 864e5);
   const gcache = existsSync(GC) ? JSON.parse(readFileSync(GC, 'utf8')) : null;
-  const full = !gcache || !Array.isArray(gcache.ids) || !gcache.ids.length || today0 - gcache.at >= 7 || !!process.env.FULL_SCAN || priorQuality?.status==='blocked';
+  const full = !gcache || gcache.v !== 2 || !Array.isArray(gcache.ids) || !gcache.ids.length || today0 - gcache.at >= 7 || !!process.env.FULL_SCAN || priorQuality?.status==='blocked';
   liveProgress.mode(full);
   let clanIds;
   phase('Clanliste');
@@ -226,8 +238,8 @@ async function main() {
     const all=lists.flat();if(new Set(all.map(c=>String(c.clan_id))).size<all.length*.995)block(['Clanliste: auffällige Duplikate zwischen Seiten']);
     clanIds = [...new Set(all.filter(c=>c.members_count>0&&c.clan_id!==C.ownClan).map(c=>c.clan_id))];
   } else {
-    clanIds = gcache.ids;
-    console.log(`Schnellsuche: nur die ${clanIds.length} bekannten deutschen Clans (Vollsuche wieder in ${7 - (today0 - gcache.at)} Tagen)`);
+    clanIds = [...new Set([...gcache.ids, ...(gcache.open || [])])];
+    console.log(`Schnellsuche: ${gcache.ids.length} bekannte deutsche und ${clanIds.length - gcache.ids.length} ungeklärte Clans (Vollsuche wieder in ${7 - (today0 - gcache.at)} Tagen)`);
   }
   if(!Array.isArray(clanIds)||!clanIds.length||!clanIds.every(id))block(['Clanliste fehlt oder ist ungültig']);
   console.log('Clans zu prüfen:', clanIds.length, 'Calls:', calls);
@@ -236,9 +248,20 @@ async function main() {
   phase('Clan-Infos');
   const infos = (await pool(chunks(clanIds, 100), 4, async ids => checkedBatch('Clan-Infos',ids,'clans/info/',{fields:'clan_id,tag,name,motto,description,members_count,members.account_id,members.role'},'clan_id',validClan,c=>c===null||c?.members_count===0))).flat().filter(Boolean);
   checkBatches();
-  const german = infos.filter(isGerman);
-  console.log('Deutsche Clans:', german.length, 'Calls:', calls);
-  if (full && !process.env.MAX_PAGES) { mkdirSync(new URL('../data/', import.meta.url), { recursive: true }); staged['german-clans.json']={ at: today0, ids: german.map(c => c.clan_id) }; }
+  const LANGS = new URL('../data/clan-langs.json', import.meta.url);
+  const langs = readJson(LANGS, {}), known = new Set(gcache?.ids || []);
+  phase('Clan-Infos');
+  await loadLanguages(portalQueue(infos, langs, today0, known), langs, today0);
+  const german = infos.filter(c => isGermanClan(c, langs[c.clan_id]?.[1], known.has(c.clan_id)));
+  const germanIds = new Set(german.map(c => c.clan_id)), seen = new Set(infos.map(c => c.clan_id));
+  console.log('Deutsche Clans:', german.length, 'davon neu:', german.filter(c => !known.has(c.clan_id)).length, 'entfernt:', infos.filter(c => known.has(c.clan_id) && !germanIds.has(c.clan_id)).length, 'Calls:', calls);
+  if (!process.env.MAX_PAGES) {
+    // Clans ohne brauchbare Antwort bleiben bis zur nächsten Vollsuche in der Liste
+    const ids = [...germanIds, ...(full ? [] : gcache.ids.filter(x => !seen.has(x)))];
+    const open = portalQueue(infos, langs, today0, known).filter(x => !germanIds.has(x));
+    staged['german-clans.json'] = { v: 2, at: full ? today0 : gcache.at, ids, open };
+    staged['clan-langs.json'] = langs;
+  }
 
   // 4. Mitglieder: Aktivität + Grundstats
   phase('Mitglieder');

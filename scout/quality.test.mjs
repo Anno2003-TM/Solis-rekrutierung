@@ -58,3 +58,10 @@ test('invalid recent payloads cannot masquerade as zero battles',()=>{
   assert.equal(parseRecent({overall:{battles:5},tankStats:[{id:1,battles:10,dpg:2500}]},new Set(['1'])),null);
   assert.deepEqual(parseRecent({overall:{battles:0},tankStats:[]},new Set(['1'])),{b:0,d:0,w:0,total:0});
 });
+
+test('deleted accounts among clan leavers do not block the run, a real outage still does',()=>{
+  const run=(group,unavailable)=>batchProblems({groups:{[group]:{expected:3629,valid:3629-unavailable,unavailable,unknown:0}},warnings:[],issues:[]});
+  assert.deepEqual(run('Clan-Verlasser',73),[]);
+  assert.equal(run('Clan-Verlasser',400).length,1);
+  assert.equal(run('Mitglieder',73).length,1);
+});

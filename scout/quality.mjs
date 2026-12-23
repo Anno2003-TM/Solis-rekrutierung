@@ -15,11 +15,13 @@ export function auditBatch(a,group,keys,data,validate,unavailable=x=>x===null){
 // Kleine Ausfälle (z. B. 415 von 230.000 Clans) sind normal bei der WG-API: Warnung statt Abbruch
 export const tolerated=(bad,expected)=>bad<=Math.max(5,Math.floor(expected*.005));
 const warn=(a,msg)=>{if(!a.warnings.includes(msg))a.warnings.push(msg)};
+// Gelöschte Konten bleiben bis zu 60 Tage in der Verlasser-Liste und sammeln sich dort an; das ist kein API-Ausfall
+const GONE_SHARE={'Clan-Verlasser':.10};
 export function batchProblems(a){
   const issues=[...a.issues];
   for(const [name,g] of Object.entries(a.groups)){
     if(g.unknown){const msg=name+': '+g.unknown+' fehlende oder ungültige Antworten';if(tolerated(g.unknown,g.expected))warn(a,msg+' (toleriert)');else issues.push(msg);}
-    if(g.expected&&(!g.valid||g.unavailable>Math.max(2,Math.floor(g.expected*.02))))issues.push(name+': auffällig viele nicht verfügbare Datensätze ('+g.unavailable+'/'+g.expected+')');
+    if(g.expected&&(!g.valid||g.unavailable>Math.max(2,Math.floor(g.expected*(GONE_SHARE[name]??.02)))))issues.push(name+': auffällig viele nicht verfügbare Datensätze ('+g.unavailable+'/'+g.expected+')');
   }return issues;
 }
 export const skippedOk=(skipped,calls)=>skipped<=Math.max(10,Math.floor((Number(calls)||0)*.002));
