@@ -497,7 +497,7 @@ function renderList(){
    <td><input type="checkbox" data-de="${p.id}" aria-label="Spricht Deutsch" style="width:24px;height:24px"${p.de?' checked':''}></td>
    <td class="n recent-dpg">${recentCell(p,true)}${p.rwn8!=null?'<div>'+wnTag(p.rwn8,'WN8',tomatoWnTitle(p,'30 Tage'))+'</div>':''}</td><td class="n">${kCell(p,true)}${p.kwn8!=null?'<div>'+wnTag(p.kwn8,'WN8','WN8 letzte 1000 Gefechte (alle Stufen, tomato.gg)')+'</div>':''}</td><td class="n">${fmt(p.mdpg)}${p.stats_scope!==T10_SCOPE?'<div class="small note">Alte Meta-Auswahl</div>':''}${p.t10wn8!=null?'<div>'+wnTag(p.t10wn8,'T10-WN8','WN8 gesamt nur auf T10')+'</div>':''}</td><td class="n">${fmt(p.wr,1)} %</td><td>${lastTxt(p)}</td><td>${isSolxMember(p)?`<b class="solx-member-badge">[SOLX] Mitglied</b>${p.status!=='Aufgenommen'?'<div class="small note">Beitritt erkannt</div>':''}`:(rosterFresh()&&String(p.clan?.tag).toUpperCase()==='SOLX'?'<span class="note">Nicht mehr bei SOLX</span>':clanTxt(p))}${p.role&&!isSolxMember(p)?`<div class="small note">${p.clan?'':'zuletzt '}${roleTxt(p.role)}</div>`:''}</td>
    <td class="candidate-note"><input data-nt="${p.id}" value="${esc(p.note)}" aria-label="Notiz" placeholder="Notiz"></td>
-   <td><button class="btn alt" data-del="${p.id}" aria-label="Entfernen">Entfernen</button>${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
+   <td>${p.status==='Aussortiert'?'':`<button class="btn alt" data-del="${p.id}" aria-label="Entfernen" title="Aus der Liste nehmen. Der Spieler bleibt als „Aussortiert“ gespeichert und taucht nicht wieder in den Vorschlägen auf.">Entfernen</button>`}${workflowReady&&SHARED?`<button class="btn alt" data-history="${p.id}">Verlauf</button>`:""}</td></tr>`).join('');
   applyColumns('ctable','list');
   const tb=$('ctable'),get=id=>cands.find(c=>c.id==id);
   // Claim the unassigned contact atomically; another recruiter may have claimed it since loading.
@@ -540,8 +540,14 @@ function renderList(){
   tb.querySelectorAll('[data-nt]').forEach(s=>{s.oninput=()=>{get(s.dataset.nt).note=s.value;if(!SHARED)persist()};s.onchange=()=>{const c=get(s.dataset.nt);if(!c)return;c.note=s.value;saveCand(c,['note'])}});
   tb.querySelectorAll('[data-del]').forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='Sicher?';setTimeout(()=>{armed=false;b.textContent='Entfernen'},3000);return}
     const id=+b.dataset.del,c=get(id);if(c?.reserved_by&&!sameNick(c.reserved_by,me())){listMsg('Dieser Kandidat ist für '+c.reserved_by+' reserviert.');return}
-    try{if(SHARED){if(workflowReady){const deleted=await workflowRequest('rpc/solx_remove_candidate','POST',{p_id:id,p_actor:me()});if(deleted!==true)throw new Error('Kandidat wurde inzwischen geändert.')}else await sb('DELETE','?id=eq.'+id,null,'return=minimal')}
-      cands=cands.filter(c=>c.id!==id);persist();renderList();
+    // Nicht löschen, sondern aussortieren: Gelöschte Spieler tauchten sonst beim nächsten Scout wieder in den Vorschlägen auf.
+    try{if(!c)return;if(!me())throw new Error('Bitte zuerst deinen WoT-Namen hinterlegen.');
+      if(SHARED){if(!c.updated_at)throw new Error('Bitte Kandidatenliste neu laden.');
+        const rows=await sb('PATCH','?id=eq.'+encodeURIComponent(id)+'&updated_at=eq.'+encodeURIComponent(c.updated_at),{status:'Aussortiert',updated_by:me()},'return=representation');
+        if(!Array.isArray(rows)||!rows.length){await syncList();renderList();throw new Error('Kandidat wurde inzwischen geändert. Bitte erneut prüfen.')}
+        upsertCandidateState(fromRow(rows[0]));
+      }else upsertCandidateState({...c,status:'Aussortiert',reserved_by:null,reserved_at:null,updated_by:me(),updated_at:new Date().toISOString()});
+      renderList();listMsg(c.name+' wurde aussortiert und taucht nicht mehr in den Vorschlägen auf. Über den Statusfilter „Aussortiert“ findest du ihn wieder.');
     }catch(e){listMsg(e.message)}}});
 }
 
