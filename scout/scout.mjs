@@ -256,8 +256,8 @@ async function main() {
   const germanIds = new Set(german.map(c => c.clan_id)), seen = new Set(infos.map(c => c.clan_id));
   console.log('Deutsche Clans:', german.length, 'davon neu:', german.filter(c => !known.has(c.clan_id)).length, 'entfernt:', infos.filter(c => known.has(c.clan_id) && !germanIds.has(c.clan_id)).length, 'Calls:', calls);
   if (!process.env.MAX_PAGES) {
-    // Clans ohne brauchbare Antwort bleiben bis zur nächsten Vollsuche in der Liste
-    const ids = [...germanIds, ...(full ? [] : gcache.ids.filter(x => !seen.has(x)))];
+    // Bekannte Clans ohne brauchbare Antwort bleiben in der Liste, solange es sie noch gibt
+    const listed = new Set(clanIds), ids = [...germanIds, ...(gcache?.ids || []).filter(x => listed.has(x) && !seen.has(x))];
     const open = portalQueue(infos, langs, today0, known).filter(x => !germanIds.has(x));
     staged['german-clans.json'] = { v: 2, at: full ? today0 : gcache.at, ids, open };
     staged['clan-langs.json'] = langs;

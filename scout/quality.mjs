@@ -5,7 +5,8 @@ export const id=n=>whole(Number(n))&&Number(n)>0;
 const rate=n=>Number.isFinite(n)&&n>=0&&n<=100;
 export const validStats=s=>!!s&&whole(s.battles)&&whole(s.wins)&&s.wins<=s.battles&&whole(s.damage_dealt);
 export const validAccount=(a,k)=>!!a&&String(a.account_id)===String(k)&&typeof a.nickname==='string'&&a.nickname.length>0&&whole(a.last_battle_time)&&validStats(a.statistics?.all);
-export const validClan=(c,k)=>!!c&&String(c.clan_id)===String(k)&&typeof c.tag==='string'&&typeof c.name==='string'&&whole(c.members_count)&&Array.isArray(c.members)&&c.members.every(m=>id(m?.account_id))&&new Set(c.members.map(m=>String(m.account_id))).size===c.members.length&&Math.abs(c.members_count-c.members.length)<=Math.max(1,c.members_count*.1);
+// WG zählt gelöschte Konten in members_count noch mit, listet sie aber nicht mehr: bis zu 3 Differenz ist normal
+export const validClan=(c,k)=>!!c&&String(c.clan_id)===String(k)&&typeof c.tag==='string'&&typeof c.name==='string'&&whole(c.members_count)&&Array.isArray(c.members)&&c.members.every(m=>id(m?.account_id))&&new Set(c.members.map(m=>String(m.account_id))).size===c.members.length&&Math.abs(c.members_count-c.members.length)<=Math.max(3,c.members_count*.1);
 export const validTanks=t=>Array.isArray(t)&&t.length>0&&t.every(x=>id(x?.tank_id)&&validStats(x.all))&&new Set(t.map(x=>String(x.tank_id))).size===t.length;
 export function createAudit(){return {groups:{},warnings:[],issues:[]}}
 export function auditBatch(a,group,keys,data,validate,unavailable=x=>x===null){
